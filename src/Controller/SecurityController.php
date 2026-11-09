@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\StudentProfile;
 use App\Entity\User;
 use App\Form\RegistrationType;
+use App\Form\StaffRegistrationType;
 use App\Repository\CampusRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -81,6 +82,45 @@ class SecurityController extends AbstractController
         }
 
         return $this->render('security/register.html.twig', [
+            'form' => $form,
+        ]);
+    }
+
+    #[Route('/register/staff', name: 'app_register_staff')]
+    public function registerStaff(
+        Request $request,
+        EntityManagerInterface $entityManager,
+        UserPasswordHasherInterface $passwordHasher,
+        CampusRepository $campusRepository,
+    ): Response {
+        if ($this->getUser() instanceof User) {
+            return $this->redirectToRoute('app_home');
+        }
+
+        if ($campusRepository->count([]) === 0) {
+            $this->addFlash('warning', 'Campus data is not loaded yet. Ask an administrator to run database fixtures before staff registration.');
+
+            return $this->redirectToRoute('app_login');
+        }
+
+        $user = new User();
+        $form = $this->createForm(StaffRegistrationType::class, $user);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            // Self-registered staff are never SAS: SAS roles and units are assigned officially, not chosen here.
+            $user->setRoles(['ROLE_EMPLOYEE']);
+            $user->setPassword($passwordHasher->hashPassword($user, (string) $form->get('plainPassword')->getData()));
+
+            $entityManager->persist($user);
+            $entityManager->flush();
+
+            $this->addFlash('success', 'Your staff account was created. You may sign in now.');
+
+            return $this->redirectToRoute('app_login');
+        }
+
+        return $this->render('security/register_staff.html.twig', [
             'form' => $form,
         ]);
     }

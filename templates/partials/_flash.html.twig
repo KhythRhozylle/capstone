@@ -1,5 +1,10 @@
-{% for label, messages in app.flashes %}
-    {% for message in messages %}
-        <div class="flash flash-{{ label }}" role="alert">{{ message }}</div>
-    {% endfor %}
-{% endfor %}
+{% set flash_messages = app.flashes %}
+{% if flash_messages %}
+    <div class="flash-toasts">
+        {% for label, messages in flash_messages %}
+            {% for message in messages %}
+                <div class="flash-toast flash-{{ label }}" role="alert" data-controller="flash-message" data-action="turbo:before-cache@document->flash-message#dismiss">{{ message }}</div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+{% endif %}

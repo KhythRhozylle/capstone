@@ -25,6 +25,11 @@ class HomeControllerTest extends WebTestCase
         self::assertSelectorNotExists('#contact');
         self::assertSelectorExists('#people img.org-chart-image');
         self::assertSelectorNotExists('.module-grid');
+        self::assertSame(
+            ['Appointments', 'Enterprise Marketplace', 'Document Tracking'],
+            $crawler->filter('.highlights-grid .highlight-card h3')->each(static fn ($heading): string => $heading->text()),
+        );
+        self::assertStringNotContainsString('Submit a concern or complaint', $crawler->filter('.highlights-grid')->text());
     }
 
     public function testSignInButtonsOpenTheMorphingLoginModal(): void
@@ -33,7 +38,8 @@ class HomeControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $crawler->filter('a[data-action="login-morph#open"][href="/login"]'));
+        self::assertCount(2, $crawler->filter('a[data-action="login-morph#open"][href="/login"]:not(.highlight-btn)'));
+        self::assertCount(3, $crawler->filter('.highlights-grid a.highlight-btn[data-action="login-morph#open"][href="/login"]'));
         self::assertSelectorExists('#login-modal[hidden] form[action="/login"] input[name="_csrf_token"]');
     }
 

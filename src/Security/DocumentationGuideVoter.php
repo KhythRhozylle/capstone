@@ -30,6 +30,6 @@ class DocumentationGuideVoter extends Voter
             default => false,
         };
 
-        return $manager || (self::VIEW === $attribute && (in_array('ROLE_STUDENT', $user->getRoles(), true) || $user->isStaff()));
+        return $manager || (self::VIEW === $attribute && ($user->isStudent() || $user->isEmployee() || $user->isStaff()));
     }
 }

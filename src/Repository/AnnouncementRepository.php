@@ -6,6 +6,7 @@ use App\Entity\Announcement;
 use App\Entity\Campus;
 use App\Enum\AnnouncementScope;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /** @extends ServiceEntityRepository<Announcement> */
@@ -17,27 +18,26 @@ class AnnouncementRepository extends ServiceEntityRepository
     }
 
     /** @return list<Announcement> */
-    public function forArchiveView(\DateTimeImmutable $cutoff, bool $archived): array
+    public function forArchiveView(\DateTimeImmutable $cutoff, bool $archived, bool $includeOffices = false): array
     {
-        return $this->createQueryBuilder('a')->andWhere('a.publishedAt '.($archived ? '<=' : '>').' :cutoff')
-            ->setParameter('cutoff', $cutoff)->orderBy('a.publishedAt', 'DESC')->getQuery()->getResult();
+        $query = $this->createQueryBuilder('a')
+            ->andWhere('a.publishedAt '.($archived ? '<=' : '>').' :cutoff')
+            ->setParameter('cutoff', $cutoff)
+            ->orderBy('a.publishedAt', 'DESC');
+        $this->restrictScope($query, null, $includeOffices);
+
+        return $query->getQuery()->getResult();
     }
 
     /** @return list<Announcement> */
-    public function visibleFor(?Campus $campus, int $limit = 20): array
+    public function visibleFor(?Campus $campus, int $limit = 20, bool $includeOffices = false): array
     {
-        $qb = $this->createQueryBuilder('a')
+        $query = $this->createQueryBuilder('a')
             ->orderBy('a.publishedAt', 'DESC')
             ->setMaxResults($limit);
+        $this->restrictScope($query, $campus, $includeOffices);
 
-        if ($campus instanceof Campus) {
-            $qb->andWhere('a.scope = :university OR (a.scope = :campusScope AND a.campus = :campus)')
-                ->setParameter('university', AnnouncementScope::University)
-                ->setParameter('campusScope', AnnouncementScope::Campus)
-                ->setParameter('campus', $campus);
-        }
-
-        return $qb->getQuery()->getResult();
+        return $query->getQuery()->getResult();
     }
 
     /** @return list<Announcement> */
@@ -50,5 +50,22 @@ class AnnouncementRepository extends ServiceEntityRepository
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
+    }
+
+    private function restrictScope(QueryBuilder $query, ?Campus $campus, bool $includeOffices): void
+    {
+        $campusScope = 'a.scope = :campusScope';
+        if ($campus instanceof Campus) {
+            $campusScope = '('.$campusScope.' AND a.campus = :campus)';
+            $query->setParameter('campus', $campus);
+        }
+        $scopes = ['a.scope = :university', $campusScope];
+        $query->setParameter('university', AnnouncementScope::University)
+            ->setParameter('campusScope', AnnouncementScope::Campus);
+        if ($includeOffices) {
+            $scopes[] = 'a.scope = :offices';
+            $query->setParameter('offices', AnnouncementScope::Offices);
+        }
+        $query->andWhere('('.implode(' OR ', $scopes).')');
     }
 }

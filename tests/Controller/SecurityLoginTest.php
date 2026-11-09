@@ -50,7 +50,7 @@ class SecurityLoginTest extends WebTestCase
     public static function officialAccounts(): iterable
     {
         foreach (OfficialStaffAccounts::ACCOUNTS as [$email, , , $role, $compatibilityRole]) {
-            yield $email => [$email, 'ROLE_VPSAS' === $role ? '/vpsas' : ('ROLE_GUIDANCE' === $compatibilityRole ? '/care' : '/staff')];
+            yield $email => [$email, 'ROLE_VPSAS' === $role ? '/vpsas' : '/staff'];
         }
     }
 
@@ -154,7 +154,22 @@ class SecurityLoginTest extends WebTestCase
     {
         $this->signIn();
         $this->client->request('GET', '/staff?view=reload');
-        self::assertSelectorExists('[data-browser-session-bridge][data-target="/staff?view=reload"]');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('main[data-browser-session-bridge][data-target="/staff?view=reload"][data-continue-url="/session/continue"][hidden]');
+        self::assertSelectorTextSame('title', 'NORSU SAS');
+        self::assertSelectorTextSame('[data-session-message][role="alert"]', '');
+        self::assertSelectorExists('[data-browser-session-bridge] a[href="/logout"][data-turbo="false"]');
+        self::assertSelectorExists('body > noscript');
+        self::assertSelectorExists('meta[name="browser-session-active"][content="true"]');
+        self::assertSelectorExists('meta[name="browser-session-logout"][content="/logout"]');
+        self::assertSelectorExists('meta[name="browser-session-continue"][content="/session/continue"]');
+        self::assertSelectorExists('meta[name="turbo-cache-control"][content="no-cache"]');
+        self::assertSelectorCount(1, 'script');
+        self::assertSelectorExists('script[type="module"][src*="/browser_session"]');
+        self::assertSelectorNotExists('link[rel="stylesheet"], link[rel="preconnect"], script[type="importmap"]');
+        self::assertSelectorNotExists('.user-chip');
+        self::assertStringNotContainsString('Checking your session', $this->client->getResponse()->getContent());
+        self::assertStringNotContainsString('Please wait a moment', $this->client->getResponse()->getContent());
         $url = $this->continueTo('/staff?view=reload');
         $this->client->request('GET', $url);
         self::assertResponseIsSuccessful();
@@ -316,6 +331,73 @@ class SecurityLoginTest extends WebTestCase
         self::assertResponseIsSuccessful();
 
         return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR)['url'];
+    }
+
+    public function testSignUpLinkOffersStudentAndStaffChoices(): void
+    {
+        self::getContainer()->get(AppFixtures::class)->load($this->manager);
+        $this->client->request('GET', '/login');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('dialog.signup-chooser a[href="/register"]');
+        self::assertSelectorExists('dialog.signup-chooser a[href="/register/staff"]');
+    }
+
+    public function testSelfRegisteredStaffAreNonSasAndGetTheMemberPortal(): void
+    {
+        self::getContainer()->get(AppFixtures::class)->load($this->manager);
+        $crawler = $this->client->request('GET', '/register/staff');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('select[name="staff_registration[staffUnit]"]');
+
+        $form = $crawler->selectButton('Register')->form();
+        $form['staff_registration[firstName]'] = 'Ana';
+        $form['staff_registration[lastName]'] = 'Reyes';
+        $form['staff_registration[email]'] = 'ana.reyes@norsu.edu.ph';
+        $form['staff_registration[campus]']->select($form['staff_registration[campus]']->availableOptionValues()[0]);
+        $form['staff_registration[plainPassword][first]'] = 'PASSWORD123!';
+        $form['staff_registration[plainPassword][second]'] = 'PASSWORD123!';
+        $this->client->submit($form);
+
+        self::assertResponseRedirects('/login');
+        $user = $this->manager->getRepository(User::class)->findOneBy(['email' => 'ana.reyes@norsu.edu.ph']);
+        self::assertNotNull($user);
+        self::assertTrue($user->isEmployee());
+        self::assertFalse($user->isSas());
+        self::assertFalse($user->isStaff());
+        self::assertNull($user->getStaffUnit());
+        self::assertNull($user->getStudentProfile());
+        self::assertSame('Staff', $user->getRoleLabel());
+
+        $this->client->request('GET', '/login');
+        $this->client->submitForm('Log in', ['_username' => 'ana.reyes@norsu.edu.ph', '_password' => 'PASSWORD123!', '_browser_session' => self::TAB_KEY]);
+        $this->client->setServerParameter('HTTP_X_BROWSER_SESSION', self::TAB_KEY);
+        $this->client->request('GET', '/');
+        self::assertResponseRedirects('/portal');
+        $this->client->request('GET', '/portal');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.brand-text', 'Staff');
+        self::assertSelectorTextNotContains('.side-nav', 'Activity log');
+        self::assertSelectorTextContains('.side-nav', 'Appointments');
+
+        // The member portal is the only workspace: SAS areas stay closed to non-SAS staff.
+        foreach (['/staff', '/staff/documents', '/staff/appointments', '/vpsas'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseStatusCodeSame(403, $path);
+        }
+    }
+
+    public function testRoleLabelsAndSasAffiliationComeFromStoredRolesNotTheEmail(): void
+    {
+        self::getContainer()->get(AppFixtures::class)->load($this->manager);
+        $repository = $this->manager->getRepository(User::class);
+        $vpsas = $repository->findOneBy(['email' => 'vpsas@norsu.edu.ph']);
+        self::assertTrue($vpsas->isSas());
+        self::assertSame('Vice President for SAS', $vpsas->getRoleLabel());
+        self::assertSame('Director, SDS', $repository->findOneBy(['email' => 'sds@norsu.edu.ph'])->getRoleLabel());
+
+        $impostor = (new User())->setEmail('vpsas.fake@gmail.com')->setFirstName('Fake')->setLastName('Vpsas')->setPassword('x')->setRoles(['ROLE_STUDENT']);
+        self::assertFalse($impostor->isSas());
+        self::assertSame('Student', $impostor->getRoleLabel());
     }
 
     public function testRegistrationPasswordAndConfirmationBothHaveEyeButtons(): void

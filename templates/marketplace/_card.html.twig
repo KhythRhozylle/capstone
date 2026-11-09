@@ -1,0 +1,17 @@
+<article class="marketplace-card" aria-labelledby="marketplace-product-name-{{ product.id }}">
+    <a class="marketplace-card-image" href="{{ path('marketplace_show', {id: product.id}) }}" aria-label="View {{ product.name }}">
+        {% if product.images|length %}<img src="{{ path('marketplace_image', {id: product.id, filename: product.images|first}) }}" alt="{{ product.name }}" width="480" height="360" loading="lazy" decoding="async">{% else %}<span class="marketplace-image-placeholder">{% include 'partials/_icon.html.twig' with {name: 'marketplace'} only %}<span>No product photo</span></span>{% endif %}
+        <span class="badge marketplace-category">{{ product.category.label }}</span>
+    </a>
+    <div class="marketplace-card-content">
+        <p class="marketplace-price">₱{{ product.price|number_format(2, '.', ',') }}</p>
+        <h2 id="marketplace-product-name-{{ product.id }}"><a href="{{ path('marketplace_show', {id: product.id}) }}">{{ product.name }}</a></h2>
+        <p class="marketplace-card-description">{{ product.description }}</p>
+        {% include 'marketplace/_seller.html.twig' with {seller: product.seller} only %}
+        <time class="marketplace-posted" datetime="{{ product.createdAt|date('c') }}">Posted {{ product.createdAt|date('M j, Y', 'Asia/Manila') }}</time>
+        <div class="marketplace-card-actions">
+            <a class="btn btn-sm btn-outline" href="{{ path('marketplace_show', {id: product.id}) }}" aria-label="View details for {{ product.name }}">View details</a>
+            {% if is_granted('MARKETPLACE_MANAGE', product) %}<a class="btn btn-sm btn-outline" href="{{ path('marketplace_edit', {id: product.id}) }}" aria-label="Edit {{ product.name }}">Edit</a>{% include 'marketplace/_delete.html.twig' with {product: product, compact: true} only %}{% else %}{% include 'marketplace/_contact.html.twig' with {product: product, compact: true} only %}{% endif %}
+        </div>
+    </div>
+</article>

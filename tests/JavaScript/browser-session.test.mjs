@@ -35,8 +35,9 @@ function browser({ proof, active = false, bridge = false, blockedStorage = false
     const historyChanges = [];
     const openedWindows = [];
     const sessionStorage = storage(proof, blockedStorage);
-    const message = { textContent: 'Checking your browser session...' };
+    const message = { textContent: '' };
     const bridgeElement = bridge ? {
+        hidden: true,
         dataset: { continueUrl: '/session/continue', target: '/portal?filter=open' },
         querySelector: () => message,
     } : null;
@@ -100,7 +101,7 @@ function browser({ proof, active = false, bridge = false, blockedStorage = false
     };
     new Function('window', 'document', source)(window, document);
     return {
-        window, document, requests, navigations, assignedNavigations, historyChanges, openedWindows, sessionStorage, message,
+        window, document, requests, navigations, assignedNavigations, historyChanges, openedWindows, sessionStorage, message, bridgeElement,
         get reloads() { return reloads; },
         emitDocument(name, event = {}) {
             for (const listener of documentHandlers.get(name) ?? []) {
@@ -215,11 +216,16 @@ test('refreshing an existing tab exchanges its proof for a native-navigation tic
         respond: () => new Response(JSON.stringify({ url: ticketUrl }), { headers: { 'Content-Type': 'application/json' } }),
     });
 
+    assert.equal(page.bridgeElement.hidden, true);
+    assert.equal(page.message.textContent, '');
     page.emitDocument('DOMContentLoaded');
+    assert.equal(page.bridgeElement.hidden, true);
     await setImmediate();
     page.emitDocument('turbo:load');
     await setImmediate();
 
+    assert.equal(page.bridgeElement.hidden, true);
+    assert.equal(page.message.textContent, '');
     assert.equal(page.requests.length, 1);
     assert.equal(page.requests[0].input, '/session/continue');
     assert.equal(page.requests[0].options.method, 'POST');
@@ -367,6 +373,7 @@ test('an unavailable continuation service shows a retry message without releasin
     page.emitDocument('DOMContentLoaded');
     await setImmediate();
 
+    assert.equal(page.bridgeElement.hidden, false);
     assert.match(page.message.textContent, /Refresh the page to try again/);
     assert.deepEqual(page.navigations, []);
     assert.equal(page.requests.length, 1);

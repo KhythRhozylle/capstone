@@ -3,9 +3,7 @@
 namespace App\Tests\Service;
 
 use App\Entity\Appointment;
-use App\Entity\Concern;
 use App\Entity\DocumentRequest;
-use App\Entity\ServiceRequest;
 use App\Enum\AppointmentStatus;
 use App\Enum\RequestStatus;
 use App\Service\WorkspaceActivity;
@@ -16,12 +14,12 @@ class WorkspaceActivityTest extends KernelTestCase
 {
     public function testEmptyWorkspaceProducesSafeChartValues(): void
     {
-        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize([], [], [], []);
+        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize([], []);
 
-        self::assertSame(['Appointments', 'Concerns', 'Service requests', 'Documents'], array_column($activity['categories'], 'label'));
-        self::assertSame([0, 0, 0, 0], array_column($activity['categories'], 'total'));
-        self::assertSame([0, 0, 0, 0], array_column($activity['categories'], 'open'));
-        self::assertSame([0, 0, 0, 0], array_column($activity['categories'], 'closed'));
+        self::assertSame(['Appointments', 'Documents'], array_column($activity['categories'], 'label'));
+        self::assertSame([0, 0], array_column($activity['categories'], 'total'));
+        self::assertSame([0, 0], array_column($activity['categories'], 'open'));
+        self::assertSame([0, 0], array_column($activity['categories'], 'closed'));
         self::assertSame(0, $activity['total']);
         self::assertSame(0, $activity['open']);
         self::assertSame(0, $activity['closed']);
@@ -34,35 +32,26 @@ class WorkspaceActivityTest extends KernelTestCase
         for ($i = 0; $i < 12; ++$i) {
             $appointments[] = (new Appointment())->setStatus($i < 9 ? AppointmentStatus::Approved : AppointmentStatus::Completed);
         }
-        $concerns = [
-            (new Concern())->setStatus(RequestStatus::Submitted),
-            (new Concern())->setStatus(RequestStatus::Resolved),
-        ];
-        $services = [
-            (new ServiceRequest())->setStatus(RequestStatus::Processing),
-            (new ServiceRequest())->setStatus(RequestStatus::Closed),
-            (new ServiceRequest())->setStatus(RequestStatus::Rejected),
-        ];
         $documents = [
             (new DocumentRequest())->setStatus(RequestStatus::Ready),
             (new DocumentRequest())->setStatus(RequestStatus::Released),
         ];
 
-        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize($appointments, $concerns, $services, $documents);
+        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize($appointments, $documents);
 
-        self::assertSame([12, 2, 3, 2], array_column($activity['categories'], 'total'));
-        self::assertSame([9, 1, 1, 1], array_column($activity['categories'], 'open'));
-        self::assertSame([3, 1, 2, 1], array_column($activity['categories'], 'closed'));
-        self::assertSame(19, $activity['total']);
-        self::assertSame(12, $activity['open']);
-        self::assertSame(7, $activity['closed']);
+        self::assertSame([12, 2], array_column($activity['categories'], 'total'));
+        self::assertSame([9, 1], array_column($activity['categories'], 'open'));
+        self::assertSame([3, 1], array_column($activity['categories'], 'closed'));
+        self::assertSame(14, $activity['total']);
+        self::assertSame(10, $activity['open']);
+        self::assertSame(4, $activity['closed']);
         self::assertSame(9, $activity['maximum']);
     }
 
     #[DataProvider('appointmentStatuses')]
     public function testAppointmentStatusClassification(AppointmentStatus $status, bool $closed): void
     {
-        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize([(new Appointment())->setStatus($status)], [], [], []);
+        $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize([(new Appointment())->setStatus($status)], []);
 
         self::assertSame(1, $activity['categories'][0]['total']);
         self::assertSame($closed ? 0 : 1, $activity['categories'][0]['open']);
@@ -82,20 +71,16 @@ class WorkspaceActivityTest extends KernelTestCase
     }
 
     #[DataProvider('requestStatuses')]
-    public function testRequestStatusClassificationAcrossAllRequestCategories(RequestStatus $status, bool $closed): void
+    public function testDocumentStatusClassification(RequestStatus $status, bool $closed): void
     {
         $activity = static::getContainer()->get(WorkspaceActivity::class)->summarize(
             [],
-            [(new Concern())->setStatus($status)],
-            [(new ServiceRequest())->setStatus($status)],
             [(new DocumentRequest())->setStatus($status)],
         );
 
-        foreach (array_slice($activity['categories'], 1) as $category) {
-            self::assertSame(1, $category['total']);
-            self::assertSame($closed ? 0 : 1, $category['open']);
-            self::assertSame($closed ? 1 : 0, $category['closed']);
-        }
+        self::assertSame(1, $activity['categories'][1]['total']);
+        self::assertSame($closed ? 0 : 1, $activity['categories'][1]['open']);
+        self::assertSame($closed ? 1 : 0, $activity['categories'][1]['closed']);
     }
 
     public static function requestStatuses(): iterable

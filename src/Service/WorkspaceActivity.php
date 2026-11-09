@@ -3,9 +3,7 @@
 namespace App\Service;
 
 use App\Entity\Appointment;
-use App\Entity\Concern;
 use App\Entity\DocumentRequest;
-use App\Entity\ServiceRequest;
 use App\Enum\AppointmentStatus;
 use App\Enum\RequestStatus;
 
@@ -13,19 +11,15 @@ class WorkspaceActivity
 {
     /**
      * @param list<Appointment>     $appointments
-     * @param list<Concern>         $concerns
-     * @param list<ServiceRequest>  $services
      * @param list<DocumentRequest> $documents
      *
      * @return array{categories: list<array{label: string, icon: string, total: int, open: int, closed: int}>, total: int, open: int, closed: int, maximum: int}
      */
-    public function summarize(array $appointments, array $concerns, array $services, array $documents): array
+    public function summarize(array $appointments, array $documents): array
     {
         $categories = [];
         foreach ([
             ['Appointments', 'calendar', $appointments],
-            ['Concerns', 'chat', $concerns],
-            ['Service requests', 'request', $services],
             ['Documents', 'document', $documents],
         ] as [$label, $icon, $records]) {
             $closed = 0;

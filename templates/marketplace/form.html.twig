@@ -1,0 +1,23 @@
+{% extends 'marketplace/base.html.twig' %}
+{% block title %}{{ product.id ? 'Edit listing' : 'Create listing' }}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ product.id ? 'Edit your listing' : 'Create a product listing' }}</h1><p class="page-description">Add clear photos and product details so buyers know what you are selling.</p></div><a class="btn btn-outline" href="{{ path('marketplace_index') }}">Back to marketplace</a></div>
+<section class="panel form-panel marketplace-form-panel" data-controller="marketplace" data-action="turbo:submit-end->marketplace#restore">
+    {{ form_start(form, {attr: {class: 'stack-form marketplace-listing-form'}}) }}
+        {% if form.vars.submitted and not form.vars.valid %}<div class="marketplace-form-errors" role="alert"><p>Please correct the errors below and submit your listing again.</p>{{ form_errors(form) }}</div>{% endif %}
+        <div class="marketplace-form-fields">
+            {{ form_row(form.name) }}
+            <div class="marketplace-form-pair">{{ form_row(form.price) }}{{ form_row(form.category) }}</div>
+            {{ form_row(form.description, {attr: {rows: 6}}) }}
+            {% if product.id and product.images|length %}
+                <div class="marketplace-current-images"><h2>Current photos</h2><div class="marketplace-photo-grid">{% for filename in product.images %}<figure><img src="{{ path('marketplace_image', {id: product.id, filename: filename}) }}" alt="{{ product.name }}, photo {{ loop.index }}" width="200" height="150" loading="lazy"><figcaption>Photo {{ loop.index }}</figcaption></figure>{% endfor %}</div></div>
+            {% endif %}
+            {% if form.removeImages is defined %}{{ form_row(form.removeImages) }}{% endif %}
+            {{ form_row(form.images, {attr: {accept: 'image/jpeg,image/png,image/webp', 'data-action': 'change->marketplace#previewFiles'}}) }}
+            <div class="marketplace-photo-grid marketplace-upload-previews" data-marketplace-target="previews" aria-live="polite"></div>
+        </div>
+        <p class="marketplace-form-note">Your listing will show your account name and seller profile. Buyers can contact you privately through the existing chat.</p>
+        <div class="form-actions"><button class="btn marketplace-submit" type="submit"><span class="marketplace-submit-label">{{ product.id ? 'Save changes' : 'Publish listing' }}</span><span class="marketplace-submit-pending" role="status">{{ product.id ? 'Saving…' : 'Publishing…' }}</span></button><a class="btn btn-outline" href="{{ product.id ? path('marketplace_show', {id: product.id}) : path('marketplace_index') }}">Cancel</a></div>
+    {{ form_end(form) }}
+</section>
+{% endblock %}

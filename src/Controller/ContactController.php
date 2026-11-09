@@ -32,7 +32,7 @@ class ContactController extends AbstractController
 
         if ($form->isSubmitted() && $form->isValid()) {
             $email = (new Email())
-                ->from(new Address($contact['email'], 'NORSU-SAS Insight'))
+                ->from(new Address($contact['email'], 'DUOL'))
                 ->to($contact['email'])
                 ->replyTo(new Address($inquiry->email, $inquiry->name))
                 ->subject('Website inquiry from '.$inquiry->name)

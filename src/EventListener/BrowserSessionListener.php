@@ -73,8 +73,8 @@ class BrowserSessionListener
         if ($this->sessions->consumeContinuation($request)) {
             return;
         }
-        // Images embedded in the authenticated chat cannot attach custom headers.
-        if ($request->isMethod('GET') && 'chat_photo' === $request->attributes->get('_route') && 'image' === $request->headers->get('Sec-Fetch-Dest')) {
+        // Embedded authenticated images cannot attach custom headers.
+        if ($request->isMethod('GET') && in_array($request->attributes->get('_route'), ['chat_photo', 'marketplace_image'], true) && 'image' === $request->headers->get('Sec-Fetch-Dest')) {
             return;
         }
         if (in_array($request->getMethod(), ['GET', 'HEAD'], true) && !$request->isXmlHttpRequest() && !$request->headers->has(BrowserSession::HEADER)) {

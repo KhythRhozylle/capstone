@@ -1,0 +1,6 @@
+{% set seller_name = seller.fullName ?: 'Marketplace member' %}
+{% set seller_photo = seller.profilePhoto('account') %}
+<a class="marketplace-seller{{ large|default(false) ? ' marketplace-seller-large' : '' }}" href="{{ path('marketplace_seller', {id: seller.id}) }}">
+    <span class="marketplace-avatar" aria-hidden="true">{% if seller_photo %}<img src="{{ asset('uploads/profile-photos/' ~ seller_photo) }}" alt="" width="44" height="44" loading="lazy">{% else %}{{ seller.firstName|slice(0, 1)|upper }}{{ seller.lastName|slice(0, 1)|upper }}{% endif %}</span>
+    <span><strong>{{ seller_name }}</strong><span class="marketplace-seller-caption">{{ caption|default('View seller profile') }}</span></span>
+</a>

@@ -9,6 +9,7 @@ enum DocumentType: string
     case Certification = 'sas_certification';
     case ReferralLetter = 'referral_letter';
     case Clearance = 'sas_clearance';
+    case Other = 'other';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum DocumentType: string
             self::Certification => 'SAS Certification',
             self::ReferralLetter => 'Referral letter',
             self::Clearance => 'SAS clearance',
+            self::Other => 'Other',
         };
     }
 }

@@ -25,8 +25,9 @@
     </div>
 
     <input type="hidden" name="_browser_session" value="">
-    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+    {# Stateless token: the csrf-protection controller must load so the double-submit cookie is set on every login attempt. #}
+    <input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
     <button class="btn btn-gold" type="submit">Log in</button>
 </form>
 
-<p class="auth-footer">Don’t have an account? <a href="{{ path('app_register') }}">Sign up</a></p>
+<div class="auth-footer">Don’t have an account? {% include 'security/_signup_chooser.html.twig' %}</div>

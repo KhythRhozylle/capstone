@@ -125,10 +125,15 @@ class VpsasWorkspaceChangesTest extends WebTestCase
             $this->client->request('GET', $path);
             self::assertResponseIsSuccessful();
             $nav = $this->client->getCrawler()->filter('.side-nav');
-            foreach (['Appointments', 'Concerns', 'Documents', 'Announcements', 'Documentation guide', 'Feedbacks', 'Activity logs'] as $label) {
+            self::assertSame(['Community'], $nav->filter('.side-nav-heading')->each(static fn ($heading): string => $heading->text()), $path);
+            self::assertCount(0, $nav->filter('.side-nav-group'), $path);
+            self::assertCount(1, $nav->filter('.sidebar-community-heading + a.side-nav-link.marketplace-link[href="/marketplace"] svg.nav-icon'), $path);
+            self::assertCount(0, $nav->filter('.marketplace-link.is-active, .marketplace-link[aria-current]'), $path);
+            self::assertCount(1, $nav->filter('a.side-nav-link[href="/vpsas/profile/activity"]'), $path);
+            foreach (['Appointments', 'Document tracking and monitoring', 'Announcements', 'Documentation guide', 'Feedbacks', 'Activity log'] as $label) {
                 self::assertStringContainsString($label, $nav->text(), $path);
             }
-            foreach (['Service requests', 'Walk-in queue', 'Office hours', 'Calendar', 'VPSAS dashboard', 'CARE desk', 'Specialist desks'] as $label) {
+            foreach (['Service requests', 'Concerns', 'CARE counseling', 'Walk-in queue', 'Office hours', 'Calendar', 'VPSAS dashboard', 'CARE desk', 'Specialist desks'] as $label) {
                 self::assertStringNotContainsString($label, $nav->text(), $path);
             }
             self::assertSelectorExists('a.topbar-icon[aria-label="Chat"]');
@@ -136,10 +141,10 @@ class VpsasWorkspaceChangesTest extends WebTestCase
         $this->client->request('GET', '/staff/appointments');
         self::assertSelectorExists('a[href="/staff/office-hours"]');
         self::assertSelectorExists('a[href="/staff/appointments/calendar"]');
-        foreach (['/staff/services', '/staff/queue'] as $removed) {
-            $this->client->request('GET', $removed);
-            self::assertResponseStatusCodeSame(403);
-        }
+        $this->client->request('GET', '/staff/services');
+        self::assertResponseRedirects('/', 303);
+        $this->client->request('GET', '/staff/queue');
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testVpsasAppointmentsOnlyListPeopleWhoBookedThatOffice(): void
@@ -175,14 +180,14 @@ class VpsasWorkspaceChangesTest extends WebTestCase
         $staff->setStaffUnit($this->manager->getRepository(SasUnit::class)->findOneBy(['code' => 'OSAS']));
         $this->manager->flush();
         $this->client->loginUser($staff);
-        foreach (['/staff/services', '/staff/queue'] as $path) {
+        foreach (['/staff'] as $path) {
             $this->client->request('GET', $path);
             self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains('.side-nav', 'Service requests');
-            self::assertSelectorTextContains('.side-nav', 'Walk-in queue');
+            self::assertSelectorTextNotContains('.side-nav', 'Service requests');
+            self::assertSelectorTextNotContains('.side-nav', 'Concerns');
             self::assertSelectorTextContains('.side-nav', 'Office hours');
             self::assertSelectorTextContains('.side-nav', 'Calendar');
-            self::assertSelectorNotExists('a.topbar-icon[aria-label="Chat"]');
+            self::assertSelectorExists('a.topbar-icon[aria-label="Chat"]');
         }
         foreach (['/vpsas/feedback', '/staff/announcements/archive'] as $path) {
             $this->client->request('GET', $path);
@@ -363,6 +368,10 @@ class VpsasWorkspaceChangesTest extends WebTestCase
         $student = $this->person('invalid-chat@example.test', ['ROLE_STUDENT']);
         $this->client->loginUser($student);
         $this->client->request('GET', '/messages/'.$student->getId());
+        self::assertResponseRedirects('/messages?view=chat', 303);
+        $this->client->followRedirect();
+        self::assertResponseIsSuccessful();
+        $this->client->request('POST', '/messages/'.$student->getId(), ['office_message' => ['body' => 'Cannot message myself']]);
         self::assertResponseStatusCodeSame(403);
         $this->client->request('GET', '/messages/2147483647');
         self::assertResponseStatusCodeSame(404);
@@ -695,27 +704,25 @@ class VpsasWorkspaceChangesTest extends WebTestCase
         }
     }
 
-    public function testDocumentTrackingAndConcernWordingIsConsistent(): void
+    public function testDocumentTrackingRemainsWhileConcernPagesAreRetired(): void
     {
         $this->client->request('GET', '/staff/documents');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('h1', 'Document tracking and monitoring');
         self::assertSelectorTextContains('.side-nav', 'Document tracking and monitoring');
+        self::assertSelectorTextNotContains('.side-nav', 'Concerns');
         $this->client->request('GET', '/staff/concerns');
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('h1', 'Concerns');
-        self::assertStringNotContainsString('grievance', strtolower($this->client->getResponse()->getContent()));
+        self::assertResponseRedirects('/', 303);
         $this->client->loginUser($this->person('wording-student@example.test', ['ROLE_STUDENT']));
         $this->client->request('GET', '/portal/documents');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextSame('h1', 'Document tracking and monitoring');
-        $this->client->request('GET', '/portal/concerns');
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('h1', 'Concerns');
-        $this->client->request('GET', '/portal/concerns/new');
-        self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('select[name="concern[type]"]', 'Complaint');
-        self::assertStringNotContainsString('grievance', strtolower($this->client->getResponse()->getContent()));
+        self::assertSelectorTextNotContains('.side-nav', 'Concerns');
+        foreach (['/portal/concerns', '/portal/concerns/new'] as $path) {
+            $this->client->request('GET', $path);
+            self::assertResponseRedirects('/', 303);
+            self::assertSelectorNotExists('form');
+        }
     }
 
     public function testActivityLogHasOlderPagesAndHumanReadableActions(): void

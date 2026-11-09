@@ -1,0 +1,2 @@
+{% extends is_granted('ROLE_STUDENT') ? 'layouts/portal.html.twig' : (is_granted('ROLE_VPSAS') or is_granted('ROLE_VPSAS_SECRETARIAT') ? 'layouts/vpsas.html.twig' : (is_granted('ROLE_STAFF') or is_granted('ROLE_GUIDANCE') ? 'layouts/staff.html.twig' : 'layouts/account.html.twig')) %}
+{% block body_class %}{{ parent() }} marketplace-page{% endblock %}

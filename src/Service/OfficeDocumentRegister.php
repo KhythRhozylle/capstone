@@ -26,9 +26,9 @@ class OfficeDocumentRegister
             throw new AccessDeniedException('An assigned office is required to receive documents.');
         }
         $record = new OfficeDocumentRecord($unit);
-        $record->setCampus($official->getCampus());
-        $record->setReceivedAt($this->clock->now()->setTimezone(new \DateTimeZone('Asia/Manila'))->setTime(0, 0));
         $record->setReceivedBy($this->profiles->actorName($official));
+        // The official picks the status; a new row starts without one.
+        $record->setStatus(null);
 
         return $record;
     }
@@ -51,6 +51,24 @@ class OfficeDocumentRegister
             $new = null === $record->getId();
             $this->manager->persist($record);
             $this->tracking->record($record, $previousStatus, $record->getStatus()->label(), $official, $new ? 'Office document received.' : 'Office document record updated.');
+        });
+    }
+
+    public function archive(OfficeDocumentRecord $record, User $official): void
+    {
+        $this->assertAccess($record, $official);
+        $this->manager->wrapInTransaction(function () use ($record, $official): void {
+            $record->setArchivedAt($this->clock->now());
+            $this->tracking->record($record, $record->getStatus()?->label(), 'Archived', $official, 'Office document record moved to the archive.');
+        });
+    }
+
+    public function restore(OfficeDocumentRecord $record, User $official): void
+    {
+        $this->assertAccess($record, $official);
+        $this->manager->wrapInTransaction(function () use ($record, $official): void {
+            $record->setArchivedAt(null);
+            $this->tracking->record($record, 'Archived', $record->getStatus()?->label() ?? 'Restored', $official, 'Office document record restored from the archive.');
         });
     }
 

@@ -1,6 +1,6 @@
 {% extends 'layouts/landing.html.twig' %}
 
-{% block title %}NORSU-SAS Insight{% endblock %}
+{% block title %}DUOL{% endblock %}
 
 {% block main %}
     {# 1. Hero / Welcome #}
@@ -9,7 +9,7 @@
             <div class="hero-emblem">
                 <img class="hero-logo" src="{{ asset('images/sas-logo.png') }}" alt="NORSU Student Affairs and Services seal" width="240" height="240" fetchpriority="high">
             </div>
-            <h1 class="hero-title">DANGOP</h1>
+            <h1 class="hero-title">DUOL</h1>
             <p class="hero-tagline">Integrated Student Affairs &amp; Services Management</p>
             <div class="hero-actions">
                 <a class="btn" href="#about">Find out more</a>
@@ -31,7 +31,7 @@
                 <p class="section-lead">The Office of the Vice President for Student Affairs &amp; Services brings together the units that support NORSU students, from guidance and counselling to scholarships, student government and housing. This system gives every campus one place to ask for help and follow it through.</p>
                 <a class="btn about-us-btn" href="#campuses">Learn more</a>
                 <ul class="about-stats">
-                    <li><strong>6</strong><span>Campuses</span></li>
+                    <li><strong>{{ campuses|length }}</strong><span>Campuses</span></li>
                     <li><strong>{{ directorates|length }}</strong><span>Directorates</span></li>
                     <li><strong>15</strong><span>SAS units</span></li>
                 </ul>
@@ -45,15 +45,13 @@
         <div class="highlights-band">
         <div class="landing-container highlights-grid">
             <article class="highlight-card" data-reveal>
-                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a calendar and a queue ticket" focusable="false">
+                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a calendar" focusable="false">
                     <ellipse class="h-shadow" cx="100" cy="132" rx="70" ry="9"/>
                     <rect class="h-teal" x="42" y="22" width="92" height="88" rx="10"/>
                     <rect class="h-teal-dark" x="42" y="22" width="92" height="20" rx="10"/>
                     <rect class="h-teal-dark" x="62" y="12" width="8" height="18" rx="4"/>
                     <rect class="h-teal-dark" x="106" y="12" width="8" height="18" rx="4"/>
                     <g class="h-line"><rect x="54" y="54" width="14" height="10" rx="3"/><rect x="76" y="54" width="14" height="10" rx="3"/><rect x="98" y="54" width="14" height="10" rx="3"/><rect x="54" y="72" width="14" height="10" rx="3"/><rect class="h-orange" x="76" y="72" width="14" height="10" rx="3"/><rect x="98" y="72" width="14" height="10" rx="3"/><rect x="54" y="90" width="14" height="10" rx="3"/><rect x="76" y="90" width="14" height="10" rx="3"/></g>
-                    <rect class="h-orange" x="122" y="70" width="58" height="40" rx="8" transform="rotate(-8 151 90)"/>
-                    <text class="h-ticket" x="151" y="96" text-anchor="middle" transform="rotate(-8 151 90)">A-12</text>
                     <circle class="h-pink" cx="170" cy="28" r="9"/>
                 </svg>
                 <h3>Appointments</h3>
@@ -61,33 +59,59 @@
                 <a class="highlight-btn" href="{{ path('app_login') }}" data-action="login-morph#open">More</a>
             </article>
             <article class="highlight-card" data-reveal style="--d: .1s">
-                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a shield with a check mark" focusable="false">
+                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a marketplace shop" focusable="false">
                     <ellipse class="h-shadow" cx="100" cy="132" rx="70" ry="9"/>
-                    <path class="h-teal" d="M100 14 L148 32 V70 C148 102 128 120 100 130 C72 120 52 102 52 70 V32 Z"/>
-                    <path class="h-teal-dark" d="M100 14 L148 32 V70 C148 102 128 120 100 130 Z"/>
-                    <path class="h-check" d="M78 72 L94 88 L124 56"/>
-                    <rect class="h-orange" x="146" y="86" width="38" height="26" rx="6"/>
-                    <path class="h-ticket-line" d="M154 96 H176 M154 103 H168"/>
-                    <circle class="h-pink" cx="34" cy="40" r="9"/>
+                    <rect class="h-teal" x="48" y="52" width="106" height="70" rx="8"/>
+                    <path class="h-teal-dark" d="M40 54 L52 24 H150 L162 54 Z"/>
+                    <path class="h-orange" d="M58 24 H78 L74 54 H48 Z M98 24 H118 L122 54 H98 Z M138 24 H150 L162 54 H146 Z"/>
+                    <rect class="h-paper" x="62" y="72" width="34" height="30" rx="4"/>
+                    <rect class="h-orange" x="112" y="72" width="28" height="50" rx="4"/>
+                    <circle class="h-pink" cx="170" cy="28" r="9"/>
                 </svg>
-                <h3>Safety and Security Report</h3>
-                <p>Submit a concern or complaint and track updates from the assigned SAS office.</p>
+                <h3>Enterprise Marketplace</h3>
+                <p>Buy and sell products with the campus community and contact sellers securely.</p>
                 <a class="highlight-btn" href="{{ path('app_login') }}" data-action="login-morph#open">More</a>
             </article>
             <article class="highlight-card" data-reveal style="--d: .2s">
-                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a document with a QR code" focusable="false">
+                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a document with a check mark" focusable="false">
                     <ellipse class="h-shadow" cx="100" cy="132" rx="70" ry="9"/>
                     <rect class="h-paper" x="52" y="14" width="96" height="112" rx="8"/>
                     <g class="h-line"><rect x="64" y="26" width="48" height="6" rx="3"/><rect x="64" y="38" width="72" height="5" rx="2.5"/></g>
-                    <g class="h-qr"><rect x="68" y="56" width="26" height="26"/><rect x="106" y="56" width="26" height="26"/><rect x="68" y="92" width="26" height="26"/></g>
-                    <g class="h-qr-in"><rect x="74" y="62" width="14" height="14"/><rect x="112" y="62" width="14" height="14"/><rect x="74" y="98" width="14" height="14"/></g>
-                    <g class="h-qr"><rect x="106" y="92" width="10" height="10"/><rect x="122" y="104" width="10" height="14"/><rect x="108" y="108" width="8" height="10"/></g>
                     <circle class="h-orange" cx="150" cy="108" r="22"/>
                     <path class="h-check h-check-light" d="M140 108 L148 116 L162 100"/>
                     <circle class="h-pink" cx="40" cy="36" r="9"/>
                 </svg>
-                <h3>Document Tracking</h3>
-                <p>Request SAS documents, track release updates, and verify authenticity with a QR code.</p>
+                <h3>Document Tracking and Monitoring</h3>
+                <p>Request SAS documents, and track release updates.</p>
+                <a class="highlight-btn" href="{{ path('app_login') }}" data-action="login-morph#open">More</a>
+            </article>
+            <article class="highlight-card" data-reveal style="--d: .3s">
+                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of an open guidebook" focusable="false">
+                    <ellipse class="h-shadow" cx="100" cy="132" rx="70" ry="9"/>
+                    <path class="h-teal" d="M100 36 C84 26 60 26 42 32 V112 C60 106 84 106 100 116 Z"/>
+                    <path class="h-teal-dark" d="M100 36 C116 26 140 26 158 32 V112 C140 106 116 106 100 116 Z"/>
+                    <g class="h-line"><rect x="54" y="46" width="34" height="6" rx="3"/><rect x="54" y="60" width="34" height="5" rx="2.5"/><rect x="54" y="73" width="34" height="5" rx="2.5"/><rect x="112" y="46" width="34" height="6" rx="3"/><rect x="112" y="60" width="34" height="5" rx="2.5"/></g>
+                    <rect class="h-orange" x="112" y="74" width="34" height="22" rx="5"/>
+                    <path class="h-check h-check-light" d="M120 85 L127 92 L139 78"/>
+                    <circle class="h-pink" cx="170" cy="28" r="9"/>
+                </svg>
+                <h3>Documentation Guide</h3>
+                <p>Follow step-by-step guides for SAS processes, requirements, and forms.</p>
+                <a class="highlight-btn" href="{{ path('app_login') }}" data-action="login-morph#open">More</a>
+            </article>
+            <article class="highlight-card" data-reveal style="--d: .4s">
+                <svg class="highlight-art" viewBox="0 0 200 150" role="img" aria-label="Illustration of a report with a warning sign" focusable="false">
+                    <ellipse class="h-shadow" cx="100" cy="132" rx="70" ry="9"/>
+                    <rect class="h-paper" x="52" y="14" width="96" height="112" rx="8"/>
+                    <g class="h-line"><rect x="64" y="26" width="48" height="6" rx="3"/><rect x="64" y="40" width="72" height="5" rx="2.5"/><rect x="64" y="52" width="72" height="5" rx="2.5"/><rect x="64" y="64" width="40" height="5" rx="2.5"/></g>
+                    <path class="h-teal" d="M104 80 L130 124 H78 Z" stroke-linejoin="round"/>
+                    <rect class="h-orange" x="101" y="94" width="6" height="16" rx="3"/>
+                    <circle class="h-orange" cx="104" cy="116" r="3.5"/>
+                    <circle class="h-orange" cx="150" cy="108" r="0"/>
+                    <circle class="h-pink" cx="40" cy="36" r="9"/>
+                </svg>
+                <h3>File Reports and Incidents</h3>
+                <p>Report concerns and incidents to SAS through chat.</p>
                 <a class="highlight-btn" href="{{ path('app_login') }}" data-action="login-morph#open">More</a>
             </article>
         </div>

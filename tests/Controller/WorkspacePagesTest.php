@@ -31,6 +31,9 @@ class WorkspacePagesTest extends WebTestCase
         self::assertNotSame('', trim($crawler->filter('main.content h1')->text()));
         self::assertCount(1, $crawler->filter('.side-nav a[aria-current="page"]'));
         self::assertSame($path, $crawler->filter('.side-nav a[aria-current="page"]')->attr('href'));
+        foreach (['/portal/services', '/portal/concerns', '/portal/care', '/staff/services', '/staff/concerns', '/care'] as $retiredPath) {
+            self::assertSelectorNotExists('.side-nav a[href="'.$retiredPath.'"]');
+        }
 
         if (null !== $expectedElement) {
             self::assertSelectorExists('main.content '.$expectedElement);
@@ -42,22 +45,16 @@ class WorkspacePagesTest extends WebTestCase
         yield 'staff dashboard' => ['osas@norsu.edu.ph', '/staff', '.metric-card'];
         yield 'staff appointments' => ['osas@norsu.edu.ph', '/staff/appointments', 'table.people-table'];
         yield 'staff calendar' => ['osas@norsu.edu.ph', '/staff/appointments/calendar', 'a[href="/staff/appointments"]'];
-        yield 'staff service requests' => ['osas@norsu.edu.ph', '/staff/services', 'table.data-table'];
-        yield 'staff concerns' => ['osas@norsu.edu.ph', '/staff/concerns', 'table.data-table'];
         yield 'staff documents' => ['osas@norsu.edu.ph', '/staff/documents', 'table.data-table'];
-        yield 'staff walk-in queue' => ['osas@norsu.edu.ph', '/staff/queue', 'form[method="post"]'];
-        yield 'staff announcements' => ['osas@norsu.edu.ph', '/staff/announcements', 'a[href="/staff/announcements/new"]'];
+        yield 'staff announcements' => ['sds@norsu.edu.ph', '/staff/announcements', 'a[href="/staff/announcements/new"]'];
         yield 'student dashboard' => ['student@norsu.edu.ph', '/portal', '.metric-card'];
         yield 'student profile' => ['student@norsu.edu.ph', '/portal/profile', 'form[method="post"]'];
         yield 'student appointments' => ['student@norsu.edu.ph', '/portal/appointments', 'table.people-table'];
-        yield 'student service requests' => ['student@norsu.edu.ph', '/portal/services', 'table.data-table'];
-        yield 'student concerns' => ['student@norsu.edu.ph', '/portal/concerns', 'table.data-table'];
-        yield 'student CARE counseling' => ['student@norsu.edu.ph', '/portal/care', 'table.data-table'];
         yield 'student documents' => ['student@norsu.edu.ph', '/portal/documents', 'table.data-table'];
         yield 'student announcements' => ['student@norsu.edu.ph', '/portal/announcements', null];
         yield 'student notifications' => ['student@norsu.edu.ph', '/portal/notifications', null];
-        yield 'guidance dashboard' => ['care@norsu.edu.ph', '/care', 'table.data-table'];
-        yield 'guidance cases' => ['care@norsu.edu.ph', '/care/cases', 'table.data-table'];
+        yield 'guidance dashboard' => ['care@norsu.edu.ph', '/staff', '.metric-card'];
+        yield 'guidance documents' => ['care@norsu.edu.ph', '/staff/documents', 'table.data-table'];
         yield 'VPSAS dashboard' => ['vpsas@norsu.edu.ph', '/vpsas', 'table.data-table'];
     }
 
@@ -71,11 +68,10 @@ class WorkspacePagesTest extends WebTestCase
             '/staff',
             '/staff/appointments',
             '/staff/appointments/calendar',
-            '/staff/services',
-            '/staff/concerns',
             '/staff/documents',
-            '/staff/queue',
+            '/staff/office-hours',
             '/staff/announcements',
+            '/marketplace',
         ], $paths);
 
         foreach ($paths as $path) {
@@ -130,11 +126,8 @@ class WorkspacePagesTest extends WebTestCase
     public static function requestForms(): iterable
     {
         yield 'book appointment' => ['student@norsu.edu.ph', '/portal/appointments/new', '/portal/appointments', 'appointment[purpose]'];
-        yield 'request service' => ['student@norsu.edu.ph', '/portal/services/new', '/portal/services', 'service_request[subject]'];
-        yield 'file concern' => ['student@norsu.edu.ph', '/portal/concerns/new', '/portal/concerns', 'concern[subject]'];
         yield 'request document' => ['student@norsu.edu.ph', '/portal/documents/new', '/portal/documents', 'document_request[purpose]'];
-        yield 'request counseling' => ['student@norsu.edu.ph', '/portal/care/new', '/portal/care', 'care_request[reason]'];
-        yield 'publish announcement' => ['osas@norsu.edu.ph', '/staff/announcements/new', '/staff/announcements', 'announcement[title]'];
+        yield 'publish announcement' => ['sds@norsu.edu.ph', '/staff/announcements/new', '/staff/announcements', 'announcement[title]'];
     }
 
     #[DataProvider('protectedWorkspaces')]
@@ -178,22 +171,25 @@ class WorkspacePagesTest extends WebTestCase
         yield 'student name' => ['student@norsu.edu.ph', '/portal'];
         yield 'VPSAS exception' => ['vpsas@norsu.edu.ph', '/staff'];
     }
-    public function testStudentDashboardOmitsServiceRequests(): void
+    public function testStudentDashboardShowsOnlyAppointmentsAndDocuments(): void
     {
         $client = $this->authenticatedClient('student@norsu.edu.ph');
         $crawler = $client->request('GET', '/portal');
 
         self::assertResponseIsSuccessful();
-        self::assertCount(3, $crawler->filter('main.content .metric-card'));
+        self::assertCount(2, $crawler->filter('main.content .metric-card'));
         self::assertSelectorNotExists('main.content a[href="/portal/services"]');
-        self::assertStringNotContainsString('Service requests', $crawler->filter('main.content')->text());
+        foreach (['Service requests', 'Concerns', 'CARE counseling'] as $retiredFeature) {
+            self::assertStringNotContainsString($retiredFeature, $crawler->filter('main.content')->text());
+        }
+        self::assertSelectorExists('main.content a[href="/marketplace"]');
         self::assertSelectorExists('main.content .metric-card[href="/portal/documents"]');
-        self::assertCount(3, $crawler->filter('.chart-category'));
+        self::assertCount(2, $crawler->filter('.chart-category'));
         self::assertSelectorNotExists('.request-mix-panel');
         self::assertSelectorNotExists('.donut-chart');
-        self::assertCount(3, $crawler->filter('.dashboard-grid-metrics > .activity-panel + .activity-metrics > .metric-card'));
-        self::assertSame(['Appointments', 'Concerns', 'Documents'], $crawler->filter('.activity-metrics .metric-label')->each(static fn ($label): string => $label->text()));
-        self::assertSame(['/portal/appointments', '/portal/concerns', '/portal/documents'], $crawler->filter('.activity-metrics .metric-card')->each(static fn ($card): string => $card->attr('href')));
+        self::assertCount(2, $crawler->filter('.dashboard-grid-metrics > .activity-panel + .activity-metrics > .metric-card'));
+        self::assertSame(['Appointments', 'Documents'], $crawler->filter('.activity-metrics .metric-label')->each(static fn ($label): string => $label->text()));
+        self::assertSame(['/portal/appointments', '/portal/documents'], $crawler->filter('.activity-metrics .metric-card')->each(static fn ($card): string => $card->attr('href')));
     }
     private function authenticatedClient(string $email): KernelBrowser
     {

@@ -1,0 +1,16 @@
+<div class="marketplace-delete" data-controller="marketplace" data-action="turbo:before-cache@document->marketplace#closeDelete">
+    <button class="btn btn-outline btn-danger marketplace-delete-trigger{{ compact|default(false) ? ' btn-sm' : '' }}" type="button" hidden data-marketplace-target="deleteTrigger" data-action="marketplace#openDelete" aria-haspopup="dialog" aria-controls="marketplace-delete-dialog-{{ product.id }}" aria-label="Delete {{ product.name }}">{% include 'partials/_icon.html.twig' with {name: 'trash'} only %}Delete</button>
+    <details class="marketplace-delete-fallback" data-marketplace-target="fallback">
+        <summary class="btn btn-outline btn-danger{{ compact|default(false) ? ' btn-sm' : '' }}">Delete</summary>
+        <div class="marketplace-delete-fallback-panel"><p>Delete “{{ product.name }}”? This cannot be undone.</p><form method="post" action="{{ path('marketplace_delete', {id: product.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('marketplace-delete-' ~ product.id) }}"><button class="btn marketplace-danger btn-sm" type="submit">Confirm deletion</button></form></div>
+    </details>
+    <dialog id="marketplace-delete-dialog-{{ product.id }}" class="marketplace-delete-dialog" aria-describedby="marketplace-delete-description-{{ product.id }}" aria-labelledby="marketplace-delete-title-{{ product.id }}" data-marketplace-target="dialog">
+        <h2 id="marketplace-delete-title-{{ product.id }}">Delete this listing?</h2>
+        <p id="marketplace-delete-description-{{ product.id }}">“{{ product.name }}” will be removed from the marketplace. This cannot be undone.</p>
+        <form method="post" action="{{ path('marketplace_delete', {id: product.id}) }}" class="marketplace-dialog-actions">
+            <input type="hidden" name="_token" value="{{ csrf_token('marketplace-delete-' ~ product.id) }}">
+            <button class="btn btn-outline" type="button" autofocus data-action="marketplace#closeDelete">Cancel</button>
+            <button class="btn marketplace-danger marketplace-submit" type="submit"><span class="marketplace-submit-label">Delete listing</span><span class="marketplace-submit-pending" role="status">Deleting…</span></button>
+        </form>
+    </dialog>
+</div>

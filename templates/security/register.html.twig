@@ -1,33 +1,47 @@
-{% extends 'base.html.twig' %}
+{% extends 'security/_signup_layout.html.twig' %}
 
-{% block title %}Student registration · NORSU-SAS Insight{% endblock %}
-{% block body_class %}auth-page{% endblock %}
+{% block title %}Student registration · DUOL{% endblock %}
 
-{% block body %}
-<div class="auth-split">
-    <section class="auth-visual" style="--auth-visual: url('{{ asset('images/login-building.jpg') }}')">
-        <div class="auth-visual-inner">
-            <div class="auth-brand">
-                <img src="{{ asset('images/sas-logo.png') }}" alt="NORSU Student Affairs and Services">
-                <span>NORSU-SAS Insight</span>
-            </div>
-            <div class="auth-copy">
-                <h1>Join the SAS<br>student portal.</h1>
-                <p>Create your account to access appointments, CARE counseling, document tracking and monitoring, and campus announcements.</p>
-            </div>
-        </div>
-    </section>
+{% block aside_copy %}
+    <h1>Join the SAS<br>student portal.</h1>
+    <p>Create your account to access appointments, the Enterprise Marketplace, document tracking and monitoring, and campus announcements.</p>
+{% endblock %}
 
-    <section class="auth-panel">
-        <div class="auth-card auth-card-wide">
-            <img class="auth-card-logo" src="{{ asset('images/sas-logo.png') }}" alt="NORSU SAS">
-            <h2>Create your student account</h2>
-            {{ form_start(form, {attr: {class: 'auth-form stack-form'}}) }}
-                {{ form_widget(form) }}
-                <button class="btn btn-gold" type="submit">Sign up</button>
-            {{ form_end(form) }}
-            <p class="auth-footer">Already have an account? <a href="{{ path('app_login') }}">Log in</a></p>
-        </div>
-    </section>
-</div>
+{% block form_title %}Create your student account{% endblock %}
+
+{% block switch %}Are you staff? <a href="{{ path('app_register_staff') }}">Register as staff</a>{% endblock %}
+
+{% set signup_steps = 5 %}
+{% block steps %}
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Basic information</legend>
+        <p>Enter your name as it appears on your school records.</p>
+        {{ form_row(form.firstName) }}
+        {{ form_row(form.lastName) }}
+    </fieldset>
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Your account</legend>
+        <p>Use your school email and choose your campus.</p>
+        {{ form_row(form.email) }}
+        {{ form_row(form.campus) }}
+    </fieldset>
+    <fieldset class="signup-step signup-step-grid" data-signup-steps-target="step">
+        <legend>Student details</legend>
+        <p>Tell us about your program.</p>
+        {{ form_row(form.studentNumber) }}
+        {{ form_row(form.program) }}
+        {{ form_row(form.college) }}
+        {{ form_row(form.yearLevel) }}
+        {{ form_row(form.contactNumber) }}
+    </fieldset>
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Create a password</legend>
+        <p>Use at least 8 characters.</p>
+        {{ form_row(form.plainPassword) }}
+    </fieldset>
+    <fieldset class="signup-step" data-signup-steps-target="step">
+        <legend>Terms and privacy</legend>
+        <p>Please read this before you create your account.</p>
+        {{ include('security/_signup_terms.html.twig') }}
+    </fieldset>
 {% endblock %}

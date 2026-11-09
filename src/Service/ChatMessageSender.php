@@ -3,9 +3,11 @@
 namespace App\Service;
 
 use App\Entity\Notification;
+use App\Entity\MarketplaceProduct;
 use App\Entity\OfficeMessage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Lock\LockFactory;
 
 class ChatMessageSender
 {
@@ -14,14 +16,30 @@ class ChatMessageSender
         private readonly ChatPhotoStorage $photos,
         private readonly ChatFileStorage $files,
         private readonly UrlGeneratorInterface $urls,
+        private readonly LockFactory $locks,
+        private readonly MarketplaceConversationContext $productContext,
     ) {
     }
 
     public function send(OfficeMessage $message): void
     {
+        if ($message->getSender()->getId() === $message->getRecipient()->getId()) {
+            throw new \DomainException('Choose another user to message.');
+        }
+
         $filename = null;
         $attachment = null;
+        $product = $message->getMarketplaceProduct();
+        $lock = $product ? $this->locks->createLock('marketplace-product-'.$product->getId()) : null;
+        $lock?->acquire(true);
         try {
+            if ($product && 0 === $this->manager->getRepository(MarketplaceProduct::class)->count(['id' => $product->getId()])) {
+                $this->manager->detach($product);
+                throw new \DomainException('This listing is no longer available. Continue in general chat instead.');
+            }
+            if ($product && $this->productContext->hasInquiry($product, $message->getSender(), $message->getRecipient())) {
+                $message->clearMarketplaceProduct();
+            }
             if ($message->getPhotoUpload()) {
                 $filename = $this->photos->store($message->getPhotoUpload());
                 $message->setPhotoFilename($filename);
@@ -33,7 +51,9 @@ class ChatMessageSender
                 $message->setAttachment($attachment, $name, $size);
             }
             $this->manager->persist($message);
-            $this->manager->persist(new Notification($message->getRecipient(), 'New message from '.$message->getSenderName(), 'Open chat to read and reply.', $this->urls->generate('vpsas_chat_thread', ['id' => $message->getSender()->getId()])));
+            $threadParameters = ['id' => $message->getSender()->getId()];
+
+            $this->manager->persist(new Notification($message->getRecipient(), 'New message from '.$message->getSenderName(), $message->getProductName() ? 'Product inquiry: '.$message->getProductName() : 'Open chat to read and reply.', $this->urls->generate('vpsas_chat_thread', $threadParameters)));
             $this->manager->flush();
         } catch (\Throwable $error) {
             if (null !== $filename) {
@@ -45,6 +65,8 @@ class ChatMessageSender
                 $message->setAttachment(null);
             }
             throw $error;
+        } finally {
+            $lock?->release();
         }
     }
 }

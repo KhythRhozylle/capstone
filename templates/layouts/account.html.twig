@@ -2,6 +2,10 @@
 {% block body_class %}workspace-page{% endblock %}
 {% set workspace_title = 'My account' %}
 {% set workspace_label = 'Student affairs and services' %}
-{% set workspace_home = 'vpsas_chat' %}
+{% set workspace_home = is_granted('ROLE_PUBLICATION') ? 'staff_announcements' : 'vpsas_chat' %}
 {% set notification_count = notification_unread_count(app.user) %}
-{% set sidebar %}{% include 'partials/_sidebar.html.twig' with {label: 'Account navigation', groups: [{label: 'My account', items: [{label: 'Chat', route: 'vpsas_chat', icon: 'chat', active: false}]}]} only %}{% endset %}
+{% set account_items = [{label: 'Chat', route: 'vpsas_chat', icon: 'chat', active: app.request.attributes.get('_route') starts with 'vpsas_chat'}] %}
+{% if is_granted('ROLE_PUBLICATION') %}
+    {% set account_items = [{label: 'Announcements', route: 'staff_announcements', icon: 'announcement', active: app.request.attributes.get('_route') starts with 'staff_announcement'}]|merge(account_items) %}
+{% endif %}
+{% set sidebar %}{% include 'partials/_sidebar.html.twig' with {label: 'Account navigation', groups: [{label: 'My account', items: account_items}]} only %}{% endset %}

@@ -17,7 +17,7 @@
             <button class="office-photo-input" hidden tabindex="-1" type="submit">Upload photo</button>
         {{ form_end(photo_form) }}
         {% if inline|default(false) or embedded|default(false) %}<h2 id="{{ heading_id }}" class="account-person-name">{{ personal_name }}</h2>{% else %}<h1 id="{{ heading_id }}" class="account-person-name">{{ personal_name }}</h1>{% endif %}
-        <p class="office-person-position">{{ is_granted('ROLE_STUDENT') ? 'Student' : (office ? (office.directorate ? 'Director, ' ~ office.directorate : 'Unit head') : (is_granted('ROLE_GUIDANCE') ? 'Counselor' : (is_granted('ROLE_STAFF') ? 'SAS staff' : 'Account holder'))) }}</p>
+        <p class="office-person-position">{{ app.user.roleLabel }}</p>
         <ul class="office-person-contact">
             <li><span class="office-contact-icon" aria-hidden="true">{% include 'partials/_icon.html.twig' with {name: 'profile'} only %}</span><span>{{ personal_name }}</span></li>
             <li><span class="office-contact-icon" aria-hidden="true">&#9993;</span><a href="mailto:{{ app.user.email }}">{{ app.user.email }}</a></li>

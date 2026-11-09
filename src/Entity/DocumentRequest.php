@@ -20,9 +20,6 @@ class DocumentRequest
     #[ORM\Column(length: 32, unique: true)]
     private string $referenceCode = '';
 
-    #[ORM\Column(length: 64, unique: true)]
-    private string $verificationToken = '';
-
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     private User $student;
@@ -37,6 +34,9 @@ class DocumentRequest
 
     #[ORM\Column(enumType: DocumentType::class)]
     private DocumentType $documentType = DocumentType::GoodMoral;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $customDocumentType = null;
 
     #[ORM\Column(type: Types::TEXT)]
     #[Assert\NotBlank]
@@ -54,7 +54,6 @@ class DocumentRequest
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
-        $this->verificationToken = bin2hex(random_bytes(16));
     }
 
     public function getId(): ?int
@@ -72,11 +71,6 @@ class DocumentRequest
         $this->referenceCode = $referenceCode;
 
         return $this;
-    }
-
-    public function getVerificationToken(): string
-    {
-        return $this->verificationToken;
     }
 
     public function getStudent(): User
@@ -123,6 +117,29 @@ class DocumentRequest
     public function setDocumentType(DocumentType $documentType): static
     {
         $this->documentType = $documentType;
+        $this->customDocumentType = null;
+
+        return $this;
+    }
+
+    #[Assert\NotBlank(message: 'Enter a document type or choose a suggestion.')]
+    #[Assert\Length(max: 255)]
+    public function getDocumentTypeName(): string
+    {
+        return DocumentType::Other === $this->documentType ? ($this->customDocumentType ?? '') : $this->documentType->label();
+    }
+
+    public function setDocumentTypeName(string $documentTypeName): static
+    {
+        $documentTypeName = trim($documentTypeName);
+        foreach (DocumentType::cases() as $type) {
+            if (DocumentType::Other !== $type && ($type->value === $documentTypeName || 0 === strcasecmp($type->label(), $documentTypeName))) {
+                return $this->setDocumentType($type);
+            }
+        }
+
+        $this->documentType = DocumentType::Other;
+        $this->customDocumentType = $documentTypeName;
 
         return $this;
     }

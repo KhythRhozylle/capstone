@@ -17,7 +17,7 @@ class StaffSpecialistController extends AbstractController
     #[Route('/staff/specialist', name: 'staff_specialist_desk', methods: ['GET'])]
     public function index(#[CurrentUser] User $user, StaffWorkspace $workspace, SasUnitRepository $unitRepository): Response
     {
-        if (!$workspace->supports($user)) {
+        if (!$workspace->supports($user) || null !== StaffWorkspace::directorateCode($user)) {
             throw $this->createAccessDeniedException();
         }
 

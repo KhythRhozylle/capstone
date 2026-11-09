@@ -11,7 +11,7 @@
     <div>
         <section class="panel">
             <div class="panel-header record-heading"><div><p class="panel-kicker">Records &amp; documents</p><h2 class="panel-title">Document details</h2></div>{{ ui.status_badge(document.status.label) }}</div>
-            <dl class="detail-grid"><dt>Student</dt><dd>{{ document.student.fullName }}</dd><dt>Document</dt><dd>{{ document.documentType.label }}</dd><dt>Purpose</dt><dd>{{ document.purpose|nl2br }}</dd></dl>
+            <dl class="detail-grid"><dt>Student</dt><dd>{{ document.student.fullName }}</dd><dt>Document</dt><dd>{{ document.documentTypeName }}</dd><dt>Purpose</dt><dd>{{ document.purpose|nl2br }}</dd></dl>
         </section>
         <section class="panel">
             <div class="panel-header"><div><h2 class="panel-title">Update document</h2><p class="page-description">Record processing progress and release status.</p></div></div>

@@ -1,14 +1,20 @@
-{% extends 'base.html.twig' %}
-
-{% block title %}Checking your session · NORSU SAS{% endblock %}
-
-{% block flashes %}{% endblock %}
-
-{% block body %}
-<main class="container" data-browser-session-bridge data-target="{{ target }}" data-continue-url="{{ path('app_session_continue') }}">
-    <h1>Checking your session…</h1>
-    <p data-session-message>Please wait a moment.</p>
-    <p><a href="{{ path('app_logout') }}" data-turbo="false">Return to sign in</a></p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="browser-session-continue" content="{{ path('app_session_continue') }}">
+    <meta name="browser-session-logout" content="{{ path('app_logout') }}">
+    <meta name="browser-session-active" content="true">
+    <meta name="turbo-cache-control" content="no-cache">
+    <title>NORSU SAS</title>
+    <script type="module" src="{{ asset('browser_session.js') }}"></script>
+</head>
+<body>
+    <main hidden data-browser-session-bridge data-target="{{ target }}" data-continue-url="{{ path('app_session_continue') }}">
+        <p role="alert" data-session-message></p>
+        <p><a href="{{ path('app_logout') }}" data-turbo="false">Return to sign in</a></p>
+    </main>
     <noscript><p>Enable JavaScript and browser session storage to use the system.</p></noscript>
-</main>
-{% endblock %}
+</body>
+</html>

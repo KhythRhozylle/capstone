@@ -111,6 +111,20 @@ class StudentServiceCatalog
         return \array_slice($photos, 0, self::PHOTO_COUNT);
     }
 
+    /** @return array<string, string> Office names keyed by the existing SAS unit codes. */
+    public function officeNames(): array
+    {
+        $offices = [self::VICE_PRESIDENT['unitCode'] => 'Office of the Vice President for Student Affairs & Services'];
+        foreach (self::SERVICES as $service) {
+            $offices[$service['director']['unitCode']] = $service['name'];
+            foreach ($service['heads'] as $head) {
+                $offices[$head['unitCode']] = $head['unit'];
+            }
+        }
+
+        return $offices;
+    }
+
     /**
      * The officials students can book, in organizational chart order: the Vice President, then each
      * directorate's director followed by that directorate's unit heads.

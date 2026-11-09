@@ -1,0 +1,20 @@
+{% block document_type_suggestion_widget %}
+    {% set suggestions_id = id ~ '_suggestions' %}
+    {% set attr = attr|merge({
+        list: suggestions_id,
+        autocomplete: 'off',
+        'data-document-type-suggestion-target': 'input',
+        'data-action': ((attr['data-action']|default('')) ~ ' focus->document-type-suggestion#suggest click->document-type-suggestion#suggest input->document-type-suggestion#filter keydown->document-type-suggestion#keydown blur->document-type-suggestion#blur')|trim
+    }) %}
+    <div class="document-type-suggestion" data-controller="document-type-suggestion">
+        {{ block('form_widget_simple') }}
+        <datalist id="{{ suggestions_id }}" data-document-type-suggestion-target="suggestions">
+            {% for suggestion in document_type_suggestions %}
+                <option value="{{ suggestion }}"></option>
+            {% endfor %}
+        </datalist>
+        <button type="button" class="document-type-suggestion-toggle" aria-label="Show document type suggestions" aria-expanded="false" aria-controls="{{ id }}_menu" tabindex="-1" data-document-type-suggestion-target="toggle" data-action="pointerdown->document-type-suggestion#preserveFocus click->document-type-suggestion#toggle" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+    </div>
+{% endblock %}

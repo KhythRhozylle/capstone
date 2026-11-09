@@ -6,7 +6,7 @@ use App\DataFixtures\AppFixtures;
 use App\Entity\Campus;
 use App\Entity\OfficeDocumentRecord;
 use App\Entity\User;
-use App\Enum\DocumentRecordStatus;
+use App\Entity\OfficeDocumentStatus;
 use App\Service\StaffWorkspace;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -49,7 +49,7 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/staff/document-records/new');
         self::assertResponseIsSuccessful();
         self::assertCount($this->manager->getRepository(Campus::class)->count([]), $crawler->filter('select[name="office_document_record[campus]"] option')->reduce(static fn ($option) => '' !== $option->attr('value')));
-        self::assertSame(['Pending', 'Approved', 'For releasing', 'Released'], $crawler->filter('select[name="office_document_record[status]"] option')->each(static fn ($option) => $option->text()));
+        self::assertSame(['Pending', 'Approved', 'For releasing', 'Released'], $crawler->filter('select[name="office_document_record[status]"] option')->reduce(static fn ($option) => '' !== $option->attr('value'))->each(static fn ($option) => $option->text()));
         self::assertSelectorNotExists('select[name*="student"]');
         self::assertSelectorExists('.side-nav a[href="/staff/documents"][aria-current="page"]');
     }
@@ -65,7 +65,7 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertSame('1234.50', $record->getAmount());
         self::assertSame('2026-10-20', $record->getReceivedAt()->format('Y-m-d'));
         self::assertSame('Roche Cabanlit', $record->getReceivedBy());
-        self::assertSame(DocumentRecordStatus::Pending, $record->getStatus());
+        self::assertSame('pending', $record->getStatus()->getCode());
         $this->client->request('GET', '/staff/documents');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.office-document-table', 'Office certification payment');
@@ -73,14 +73,14 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         $this->client->request('GET', '/staff/document-records/'.$id.'/edit');
         self::assertResponseIsSuccessful();
         $this->client->submitForm('Save changes', [
-            'office_document_record[status]' => 'released',
+            'office_document_record[status]' => $this->statusId('released'),
             'office_document_record[releasedAt]' => '2026-10-22',
             'office_document_record[releasedBy]' => 'Releasing Officer',
             'office_document_record[particular]' => 'Updated office certification',
         ]);
         self::assertResponseStatusCodeSame(303);
         $record = $this->manager->find(OfficeDocumentRecord::class, $id);
-        self::assertSame(DocumentRecordStatus::Released, $record->getStatus());
+        self::assertSame('released', $record->getStatus()->getCode());
         self::assertSame('2026-10-22', $record->getReleasedAt()->format('Y-m-d'));
         self::assertSame('Roche Cabanlit', $record->getReleasedBy());
         foreach (['/staff/document-records/'.$id.'/print', '/staff/document-records/print'] as $path) {
@@ -106,15 +106,77 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         $token = $crawler->filter('form[action$="/delete"] input[name="_token"]')->attr('value');
         $this->client->request('POST', '/staff/document-records/'.$id.'/delete', ['_token' => $token]);
         self::assertResponseRedirects('/staff/documents', 303);
-        self::assertSame(0, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
-        $this->client->request('GET', '/staff/document-records/'.$id);
-        self::assertResponseStatusCodeSame(404);
+        self::assertNotNull($this->manager->find(OfficeDocumentRecord::class, $id)->getArchivedAt());
+        $crawler = $this->client->request('GET', '/staff/documents');
+        self::assertCount(0, $crawler->filter('tr[data-record-id="'.$id.'"]'));
+    }
+
+    public function testDeletedDocumentsAreStoredInTheArchiveAndCanBeRestored(): void
+    {
+        $this->submit();
+        $id = $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy([])->getId();
+        $crawler = $this->client->request('GET', '/staff/documents');
+        self::assertSelectorExists('.sheet-archive-btn[data-action="document-sheet#openArchive"]');
+        $delete = $crawler->filter('tr[data-record-id="'.$id.'"] button[data-action="document-sheet#remove"]');
+        $this->client->request('POST', $delete->attr('data-url'), ['_token' => $delete->attr('data-token')], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $crawler = $this->client->request('GET', '/staff/document-records/archive');
+        self::assertResponseIsSuccessful();
+        $restore = $crawler->filter('button[data-action="document-sheet#restore"]');
+        self::assertCount(1, $restore);
+        $this->client->request('POST', $restore->attr('data-url'), ['_token' => 'invalid'], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', $restore->attr('data-url'), ['_token' => $restore->attr('data-token')], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $this->manager->clear();
+        self::assertNull($this->manager->find(OfficeDocumentRecord::class, $id)->getArchivedAt());
+        $crawler = $this->client->request('GET', '/staff/documents');
+        self::assertCount(1, $crawler->filter('tr[data-record-id="'.$id.'"]'));
+    }
+
+    public function testOfficialsCanAddAndEditStatuses(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        self::assertSelectorExists('[data-status-dialog]');
+        $token = $crawler->filter('[data-status-dialog]')->attr('data-token');
+        $this->client->request('POST', '/staff/document-statuses/new', ['name' => 'On hold', 'color' => '#336699', '_token' => 'invalid'], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/staff/document-statuses/new', ['name' => 'On hold', 'color' => 'blue', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->request('POST', '/staff/document-statuses/new', ['name' => 'On hold', 'color' => '#336699', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(201);
+        $status = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame('#ffffff', $status['textColor']);
+        $this->client->request('POST', '/staff/document-statuses/new', ['name' => 'ON HOLD', 'color' => '#336699', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->request('POST', '/staff/document-statuses/'.$status['id'].'/edit', ['name' => 'Waiting', 'color' => '#ffe599', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $this->submit(['status' => (string) $status['id']]);
+        self::assertResponseStatusCodeSame(303);
+        self::assertSame('Waiting', $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy([])->getStatus()->getLabel());
+    }
+
+    public function testOfficialsCanAddAndRenameCampuses(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $token = $crawler->filter('[data-campus-dialog]')->attr('data-token');
+        $this->client->request('POST', '/staff/campuses/new', ['name' => 'Test Satellite Campus', '_token' => 'invalid'], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/staff/campuses/new', ['name' => 'Test Satellite Campus', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(201);
+        $campus = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $this->client->request('POST', '/staff/campuses/new', ['name' => 'test satellite campus', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->request('POST', '/staff/campuses/'.$campus['id'].'/edit', ['name' => 'Renamed Satellite Campus', '_token' => $token], server: ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $crawler = $this->client->request('GET', '/staff/documents');
+        self::assertSelectorExists('[data-campus-dialog] [data-manager-list] input[value="Renamed Satellite Campus"]');
     }
 
     public function testEveryStatusCanBeSaved(): void
     {
-        foreach (DocumentRecordStatus::cases() as $status) {
-            $this->submit(['status' => $status->value, 'releasedAt' => '2026-10-22', 'releasedBy' => 'Releasing Officer']);
+        foreach ($this->manager->getRepository(OfficeDocumentStatus::class)->findAll() as $status) {
+            $this->submit(['status' => (string) $status->getId(), 'releasedAt' => '2026-10-22', 'releasedBy' => 'Releasing Officer']);
             self::assertResponseStatusCodeSame(303);
         }
         self::assertSame(4, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
@@ -129,8 +191,8 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
             ['amount' => '10000000000'],
             ['receivedAt' => ''],
             ['campus' => '999999'],
-            ['status' => 'processing'],
-            ['status' => 'released', 'releasedAt' => '', 'releasedBy' => ''],
+            ['status' => '999999'],
+            ['status' => $this->statusId('released'), 'releasedAt' => '', 'releasedBy' => ''],
             ['releasedAt' => '2026-10-19', 'releasedBy' => 'Too early'],
         ] as $changes) {
             $this->submit($changes, false);
@@ -193,9 +255,9 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
             'office_record_new[campus]' => $campus->getId(),
             'office_record_new[particular]' => 'Inline register entry',
             'office_record_new[amount]' => '250.50',
-            'office_record_new[receivedAt]' => '2026-10-20',
+            'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending'),
             'office_record_new[receivedBy]' => 'Inline Receiver',
-            'office_record_new[status]' => 'pending',
+            'office_record_new[status]' => $this->statusId('pending'),
         ]);
         $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
@@ -210,21 +272,21 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
         $form = $crawler->filter('tr[data-record-id="'.$id.'"]')->filter('form')->form([
             'office_record_'.$id.'[particular]' => 'Edited directly in the sheet',
-            'office_record_'.$id.'[status]' => 'approved',
+            'office_record_'.$id.'[status]' => $this->statusId('approved'),
         ]);
         $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
         $record = $this->manager->find(OfficeDocumentRecord::class, $id);
         self::assertSame('Edited directly in the sheet', $record->getParticular());
-        self::assertSame(DocumentRecordStatus::Approved, $record->getStatus());
+        self::assertSame('approved', $record->getStatus()->getCode());
         $response = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         self::assertNull($response['newRow']);
         $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
         $delete = $crawler->filter('tr[data-record-id="'.$id.'"] button[data-action="document-sheet#remove"]');
         $this->client->request('POST', $delete->attr('data-url'), ['_token' => $delete->attr('data-token')], server: ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
-        self::assertJsonStringEqualsJsonString('{"deleted":true}', $this->client->getResponse()->getContent());
-        self::assertSame(0, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
+        self::assertJsonStringEqualsJsonString('{"deleted":true,"archived":true}', $this->client->getResponse()->getContent());
+        self::assertSame(1, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
     }
 
     public function testInlineRowErrorsPreserveInputAndDoNotSaveInvalidOrUnprotectedRequests(): void
@@ -264,7 +326,10 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
             $form = $crawler->filter('form[name="office_record_new"]')->form([
                 'office_record_new[particular]' => 'Received by '.$receiver->value,
                 'office_record_new[receivedBy]' => 'Forged receiver',
+                'office_record_new[receivedAt]' => '2026-10-20',
+                'office_record_new[status]' => $this->statusId('pending'),
             ]);
+            $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
             $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
             self::assertResponseIsSuccessful();
             $record = $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy(['particular' => 'Received by '.$receiver->value]);
@@ -274,7 +339,7 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
             $this->switchProfile($releaser->label());
             $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
             $form = $crawler->filter('tr[data-record-id="'.$id.'"]')->filter('form')->form([
-                'office_record_'.$id.'[status]' => 'released',
+                'office_record_'.$id.'[status]' => $this->statusId('released'),
                 'office_record_'.$id.'[releasedAt]' => '2026-10-24',
                 'office_record_'.$id.'[receivedBy]' => 'Changed receiver',
                 'office_record_'.$id.'[releasedBy]' => 'Forged releaser',
@@ -306,12 +371,14 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         $session->save();
         $token = $crawler->filter('input[name="office_record_new[_token]"]')->attr('value');
         self::assertNotSame('csrf-token', $token);
-        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Saved without a double-submit cookie']);
+        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Saved without a double-submit cookie', 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending')]);
+        $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
         $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
         self::assertSame(1, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
         $crawler = $this->client->request('GET', '/staff/documents');
-        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Rejected token', 'office_record_new[_token]' => 'invalid']);
+        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Rejected token', 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending'), 'office_record_new[_token]' => 'invalid']);
+        $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
         $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseStatusCodeSame(422);
         self::assertSame(1, $this->manager->getRepository(OfficeDocumentRecord::class)->count([]));
@@ -327,7 +394,8 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
             $crawler = new \Symfony\Component\DomCrawler\Crawler('<table><tbody>'.$data['html'].'</tbody></table>', 'http://localhost/staff/documents');
             $name = $crawler->filter('form')->attr('name');
             $names[] = $name;
-            $form = $crawler->filter('form')->form([$name.'[particular]' => $particular]);
+            $form = $crawler->filter('form')->form([$name.'[particular]' => $particular, $name.'[receivedAt]' => '2026-10-20', $name.'[status]' => $this->statusId('pending')]);
+            $form[$name.'[campus]']->select($form[$name.'[campus]']->availableOptionValues()[1]);
             $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
             self::assertResponseIsSuccessful();
         }
@@ -338,15 +406,15 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
     public function testInsertedColumnsAndValuesPersistAndAppearInPrintAndPdf(): void
     {
         $crawler = $this->client->request('GET', '/staff/documents');
-        self::assertSelectorExists('.sheet-insert button[data-action="document-sheet#addRow"]');
-        self::assertSelectorExists('.sheet-insert button[data-action="document-sheet#showColumn"]');
+        self::assertSelectorExists('.sheet-add[data-action="document-sheet#addRow"]');
         $this->client->submit($crawler->selectButton('Insert column')->form(['office_document_column[label]' => 'Reference number']), [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseStatusCodeSame(201);
         $column = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $id = $column['id'];
         $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
         self::assertSelectorTextContains('th[data-column-id="'.$id.'"]', 'Reference number');
-        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Custom column record', 'office_record_new[column_'.$id.']' => 'REF-2026-001']);
+        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Custom column record', 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending'), 'office_record_new[column_'.$id.']' => 'REF-2026-001']);
+        $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
         $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
         self::assertResponseIsSuccessful();
         $record = $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy(['particular' => 'Custom column record']);
@@ -393,10 +461,9 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertStringNotContainsString('Secret office field', $this->client->getResponse()->getContent());
     }
 
-    public function testOfficialsCanChooseHowManyRowsAndColumnsToInsert(): void
+    public function testOfficialsCanInsertMultipleRowsAndChooseColumnCount(): void
     {
         $crawler = $this->client->request('GET', '/staff/documents');
-        self::assertCount(20, $crawler->filter('select[data-row-count] option'));
         self::assertCount(10, $crawler->filter('select[name="office_document_column[count]"] option'));
         $this->client->request('GET', '/staff/document-records/row?count=3');
         self::assertResponseIsSuccessful();
@@ -447,6 +514,11 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertNull($this->manager->getRepository(\App\Entity\OfficeDocumentColumn::class)->findOneBy(['label' => 'Existing 1']));
     }
 
+    private function statusId(string $code): string
+    {
+        return (string) $this->manager->getRepository(OfficeDocumentStatus::class)->findOneBy(['code' => $code])->getId();
+    }
+
     private function switchProfile(string $name): void
     {
         $this->client->request('GET', '/vpsas', server: ['HTTP_ACCEPT' => 'text/html']);
@@ -465,7 +537,7 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
     private function submit(array $changes = [], bool $validate = true): void
     {
         $campus = $this->manager->getRepository(Campus::class)->findOneBy(['code' => 'BAIS1']);
-        $values = array_replace(['campus' => (string) $campus->getId(), 'particular' => 'Office certification payment', 'amount' => '1234.50', 'receivedAt' => '2026-10-20', 'receivedBy' => 'Receiving Officer', 'releasedAt' => '', 'releasedBy' => '', 'status' => 'pending'], $changes);
+        $values = array_replace(['campus' => (string) $campus->getId(), 'particular' => 'Office certification payment', 'amount' => '1234.50', 'receivedAt' => '2026-10-20', 'receivedBy' => 'Receiving Officer', 'releasedAt' => '', 'releasedBy' => '', 'status' => $this->statusId('pending')], $changes);
         $crawler = $this->client->request('GET', '/staff/document-records/new');
         self::assertResponseIsSuccessful();
         if (!$validate) {

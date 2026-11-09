@@ -192,3 +192,15 @@
     .chat-inbox .chat-attachment-buttons { grid-column: 1; grid-row: 2; }
     .chat-inbox .chat-send { grid-column: 2; grid-row: 2; }
 }
+
+/* Product inquiries reuse the inbox and remain linked to their marketplace listing. */
+.chat-inbox .chat-product-context { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 14px; padding: 14px 26px; border-bottom: 1px solid var(--chat-line); background: #f7f8fc; }
+.chat-inbox .chat-product-context > div { display: grid; min-width: 0; gap: 5px; }
+.chat-inbox .chat-product-context > div > a { color: var(--chat-text); font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.chat-inbox .chat-product-context > div > span:last-child { color: var(--chat-muted); font-size: 11px; }
+.chat-inbox .chat-product-clear { flex-shrink: 0; color: var(--chat-blue); font-size: 11px; }
+.chat-inbox .chat-message-product { display: grid; gap: 5px; margin-bottom: 5px; padding: 12px 14px; border: 1px solid #e0e5f7; border-radius: 14px; background: #f4f6ff; overflow-wrap: anywhere; }
+.chat-inbox .chat-message-product > small { color: var(--chat-muted); font-size: 10px; }
+.chat-inbox .chat-message-product > a:not(.chat-product-reply), .chat-inbox .chat-message-product > strong { color: var(--chat-text); font-size: 12px; font-weight: 650; }
+.chat-inbox .chat-message-product > .chat-product-reply { color: var(--chat-blue); font-size: 10px; }
+@media (max-width: 760px) { .chat-inbox .chat-product-context { padding: 12px; gap: 10px; } }

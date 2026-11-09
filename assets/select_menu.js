@@ -32,6 +32,7 @@ function openMenu(select) {
     menu.setAttribute('role', 'listbox');
     const items = [];
     const add = (option, parent) => {
+        if (option.hidden) return;
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'select-menu-item';
@@ -86,6 +87,10 @@ function openMenu(select) {
     };
     const onOutside = (event) => { if (!menu.contains(event.target) && event.target !== select) close(); };
     const onMove = () => close();
+    const onScroll = (event) => {
+        if (event.target instanceof Node && menu.contains(event.target)) return;
+        close();
+    };
     menu.addEventListener('click', (event) => {
         const item = event.target.closest('.select-menu-item');
         if (item) choose(item);
@@ -93,7 +98,7 @@ function openMenu(select) {
     menu.addEventListener('keydown', onKey);
     document.addEventListener('mousedown', onOutside, true);
     window.addEventListener('resize', onMove);
-    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('scroll', onScroll, true);
     document.addEventListener('turbo:before-cache', onMove);
     open = {
         menu,
@@ -101,7 +106,7 @@ function openMenu(select) {
         cleanup: () => {
             document.removeEventListener('mousedown', onOutside, true);
             window.removeEventListener('resize', onMove);
-            window.removeEventListener('scroll', onMove, true);
+            window.removeEventListener('scroll', onScroll, true);
             document.removeEventListener('turbo:before-cache', onMove);
         },
     };

@@ -1,0 +1,47 @@
+{% extends 'base.html.twig' %}
+
+{% block body_class %}signup-page{% endblock %}
+
+{% block body %}
+<main class="signup-stage">
+    <div class="signup-shell">
+        <aside class="signup-aside" style="--signup-visual: url('{{ asset('images/login-building.jpg') }}')">
+            <a class="signup-brand" href="{{ path('app_home') }}">
+                <img src="{{ asset('images/sas-logo.png') }}" alt="NORSU Student Affairs and Services">
+                <span>DUOL</span>
+            </a>
+            <div class="signup-copy">
+                {% block aside_copy %}{% endblock %}
+            </div>
+            <div class="signup-aside-foot">
+            <p>{% block switch %}{% endblock %}</p>
+            <p>Already have an account? <a href="{{ path('app_login') }}">Log in</a></p>
+            </div>
+        </aside>
+
+        <section class="signup-main">
+            <h2>Sign up</h2>
+            <p class="signup-sub">{% block form_title %}{% endblock %}</p>
+            {% for type, messages in app.flashes %}
+                {% for message in messages %}<div class="flash flash-{{ type }}">{{ message }}</div>{% endfor %}
+            {% endfor %}
+            {{ form_start(form, {attr: {class: 'signup-form', novalidate: 'novalidate', 'data-controller': 'signup-steps', 'data-action': 'keydown->signup-steps#enter submit->signup-steps#submit'}}) }}
+                {% if form.vars.errors|length %}<div class="signup-errors">{{ form_errors(form) }}</div>{% endif %}
+                <div class="signup-progress" aria-hidden="true">
+                    {% for i in 1..signup_steps %}<span class="signup-dot" data-signup-steps-target="dot"></span>{% endfor %}
+                    <span class="signup-step-label" data-signup-steps-target="label"></span>
+                </div>
+
+                {% block steps %}{% endblock %}
+                {{ form_rest(form) }}
+
+                <div class="signup-actions">
+                    <button type="button" class="signup-back" data-signup-steps-target="back" data-action="signup-steps#back" hidden>Back</button>
+                    <button type="button" class="signup-submit" data-signup-steps-target="next" data-action="signup-steps#next">Next</button>
+                    <button type="submit" class="signup-submit" data-signup-steps-target="submit" hidden>Register</button>
+                </div>
+            {{ form_end(form, {render_rest: false}) }}
+        </section>
+    </div>
+</main>
+{% endblock %}

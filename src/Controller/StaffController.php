@@ -2,35 +2,21 @@
 
 namespace App\Controller;
 
-use App\Entity\Announcement;
-use App\Entity\CareCase;
 use App\Entity\User;
-use App\Enum\AnnouncementScope;
 use App\Enum\AppointmentStatus;
-use App\Enum\QueueStatus;
 use App\Enum\RequestStatus;
-use App\Form\AnnouncementType;
 use App\Form\AppointmentMeetingType;
 use App\Form\AppointmentRescheduleType;
-use App\Form\ReferralType;
-use App\Repository\AnnouncementRepository;
 use App\Repository\AppointmentRepository;
-use App\Repository\ConcernRepository;
 use App\Repository\DocumentRequestRepository;
-use App\Repository\QueueTicketRepository;
 use App\Repository\OfficeUnavailableRepository;
 use App\Repository\SasUnitRepository;
-use App\Repository\ServiceRequestRepository;
-use App\Repository\UserRepository;
 use App\Service\AppNotifier;
 use App\Service\AppointmentAvailability;
 use App\Service\CalendarIcs;
-use App\Service\QueueService;
-use App\Service\ReferenceCodeGenerator;
 use App\Service\StaffScope;
 use App\Service\OfficeProfileContext;
 use App\Service\StaffWorkspace;
-use Symfony\Component\Clock\ClockInterface;
 use App\Service\TrackingService;
 use App\Service\WorkspaceActivity;
 use Doctrine\ORM\EntityManagerInterface;
@@ -53,23 +39,17 @@ class StaffController extends AbstractController
     public function dashboard(
         #[CurrentUser] User $user,
         AppointmentRepository $appointments,
-        ConcernRepository $concerns,
-        ServiceRequestRepository $services,
         DocumentRequestRepository $documents,
         WorkspaceActivity $activity,
     ): Response {
         $scope = StaffScope::for($user);
         $appointmentRows = $appointments->findForStaff($scope->unit, $scope->campus, $scope->directorateCode);
-        $concernRows = $concerns->findForStaff($scope->unit, $scope->campus, $scope->directorateCode);
-        $serviceRows = $services->findForStaff($scope->unit, $scope->campus, $scope->directorateCode);
         $documentRows = $documents->findForStaff($scope->unit, $scope->campus, $scope->directorateCode);
 
         return $this->render('staff/dashboard.html.twig', [
             'appointments' => \array_slice($appointmentRows, 0, 8),
-            'concerns' => \array_slice($concernRows, 0, 8),
-            'services' => \array_slice($serviceRows, 0, 8),
             'documents' => \array_slice($documentRows, 0, 8),
-            'activity' => $activity->summarize($appointmentRows, $concernRows, $serviceRows, $documentRows),
+            'activity' => $activity->summarize($appointmentRows, $documentRows),
             'scope' => $scope,
         ]);
     }
@@ -248,142 +228,8 @@ class StaffController extends AbstractController
         return $this->redirectToRoute('staff_appointment_show', ['id' => $id]);
     }
 
-    #[Route('/concerns', name: 'staff_concerns', methods: ['GET'])]
-    public function concerns(ConcernRepository $concerns, #[CurrentUser] User $user): Response
-    {
-        $scope = StaffScope::for($user);
-
-        return $this->render('staff/concerns/index.html.twig', [
-            'concerns' => $concerns->findForStaff($scope->unit, $scope->campus, $scope->directorateCode),
-        ]);
-    }
-
-    #[Route('/concerns/{id}', name: 'staff_concern_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function showConcern(
-        int $id,
-        Request $request,
-        ConcernRepository $concerns,
-        EntityManagerInterface $entityManager,
-        TrackingService $tracking,
-        AppNotifier $notifier,
-        #[CurrentUser] User $user,
-    ): Response {
-        $concern = $this->loadStaffConcern($concerns, $id, $user);
-        $referForm = $this->createForm(ReferralType::class);
-        $referForm->handleRequest($request);
-
-        if ($referForm->isSubmitted() && $referForm->isValid()) {
-            $unit = $referForm->get('unit')->getData();
-            $from = $concern->getStatus()->label();
-            $concern->setReferredToUnit($unit);
-            $concern->setStatus(RequestStatus::Referred);
-            $note = (string) $referForm->get('note')->getData();
-            $tracking->record($concern, $from, RequestStatus::Referred->label(), $user, $note !== '' ? $note : 'Referred to '.$unit->getName());
-            $entityManager->flush();
-            $notifier->notify($concern->getStudent(), 'Concern referred', $concern->getReferenceCode().' was referred to '.$unit->getName(), $this->generateUrl('portal_concern_show', ['id' => $id]));
-            $this->addFlash('success', 'Concern referred.');
-
-            return $this->redirectToRoute('staff_concern_show', ['id' => $id]);
-        }
-
-        return $this->render('staff/concerns/show.html.twig', [
-            'concern' => $concern,
-            'history' => $tracking->history($concern),
-            'referForm' => $referForm,
-        ]);
-    }
-
-    #[Route('/concerns/{id}/status', name: 'staff_concern_status', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function concernStatus(
-        int $id,
-        Request $request,
-        ConcernRepository $concerns,
-        EntityManagerInterface $entityManager,
-        TrackingService $tracking,
-        AppNotifier $notifier,
-        #[CurrentUser] User $user,
-    ): Response {
-        $concern = $this->loadStaffConcern($concerns, $id, $user);
-        if (!$this->isCsrfTokenValid('concern-status-'.$id, (string) $request->request->get('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-
-        $status = RequestStatus::tryFrom((string) $request->request->get('status'));
-        if (!$status) {
-            $this->addFlash('danger', 'Invalid status.');
-
-            return $this->redirectToRoute('staff_concern_show', ['id' => $id]);
-        }
-
-        $from = $concern->getStatus()->label();
-        $concern->setStatus($status);
-        if (\in_array($status, [RequestStatus::Resolved, RequestStatus::Closed], true)) {
-            $concern->setResolvedAt(new \DateTimeImmutable());
-            $concern->setResolutionNotes((string) $request->request->get('note'));
-        }
-        $tracking->record($concern, $from, $status->label(), $user, (string) $request->request->get('note'));
-        $entityManager->flush();
-        $notifier->notify($concern->getStudent(), 'Concern update', $concern->getReferenceCode().' — '.$status->label(), $this->generateUrl('portal_concern_show', ['id' => $id]));
-        $this->addFlash('success', 'Concern status updated.');
-
-        return $this->redirectToRoute('staff_concern_show', ['id' => $id]);
-    }
-
-    #[Route('/services', name: 'staff_services', methods: ['GET'])]
-    public function services(ServiceRequestRepository $services, #[CurrentUser] User $user): Response
-    {
-        $scope = StaffScope::for($user);
-
-        return $this->render('staff/services/index.html.twig', [
-            'requests' => $services->findForStaff($scope->unit, $scope->campus, $scope->directorateCode),
-        ]);
-    }
-
-    #[Route('/services/{id}', name: 'staff_service_show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function showService(int $id, ServiceRequestRepository $services, TrackingService $tracking, #[CurrentUser] User $user): Response
-    {
-        $service = $this->loadStaffService($services, $id, $user);
-
-        return $this->render('staff/services/show.html.twig', [
-            'request' => $service,
-            'history' => $tracking->history($service),
-        ]);
-    }
-
-    #[Route('/services/{id}/status', name: 'staff_service_status', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function serviceStatus(
-        int $id,
-        Request $request,
-        ServiceRequestRepository $services,
-        EntityManagerInterface $entityManager,
-        TrackingService $tracking,
-        AppNotifier $notifier,
-        #[CurrentUser] User $user,
-    ): Response {
-        $service = $this->loadStaffService($services, $id, $user);
-        if (!$this->isCsrfTokenValid('service-status-'.$id, (string) $request->request->get('_token'))) {
-            throw $this->createAccessDeniedException();
-        }
-
-        $status = RequestStatus::tryFrom((string) $request->request->get('status'));
-        if (!$status) {
-            $this->addFlash('danger', 'Invalid status.');
-
-            return $this->redirectToRoute('staff_service_show', ['id' => $id]);
-        }
-
-        $from = $service->getStatus()->label();
-        $service->setStatus($status);
-        $tracking->record($service, $from, $status->label(), $user, (string) $request->request->get('note'));
-        $entityManager->flush();
-        $notifier->notify($service->getStudent(), 'Service request update', $service->getReferenceCode().' — '.$status->label(), $this->generateUrl('portal_service_show', ['id' => $id]));
-        $this->addFlash('success', 'Request status updated.');
-
-        return $this->redirectToRoute('staff_service_show', ['id' => $id]);
-    }
-
     #[Route('/documents', name: 'staff_documents', methods: ['GET'])]
-    public function documents(DocumentRequestRepository $documents, \App\Repository\OfficeDocumentRecordRepository $records, \App\Service\OfficeDocumentRowForm $rowForms, \App\Service\OfficeDocumentRegister $register, \App\Repository\OfficeDocumentColumnRepository $columns, #[CurrentUser] User $user): Response
+    public function documents(DocumentRequestRepository $documents, \App\Repository\OfficeDocumentRecordRepository $records, \App\Service\OfficeDocumentRowForm $rowForms, \App\Service\OfficeDocumentRegister $register, \App\Repository\OfficeDocumentColumnRepository $columns, \App\Repository\CampusRepository $campuses, \App\Repository\OfficeDocumentStatusRepository $statuses, #[CurrentUser] User $user): Response
     {
         $scope = StaffScope::for($user);
 
@@ -396,6 +242,8 @@ class StaffController extends AbstractController
 
         return $this->render('staff/documents/index.html.twig', [
             'records' => $rows,
+            'campuses' => $campuses->alphabetical(),
+            'statuses' => $statuses->ordered(),
             'recordForms' => $recordForms,
             'columns' => $columns->forOfficial($user),
             'columnForm' => $newRecord ? $this->createForm(\App\Form\OfficeDocumentColumnType::class, new \App\Entity\OfficeDocumentColumn($newRecord->getUnit()), ['action' => $this->generateUrl('office_document_column_new'), 'attr' => ['data-action' => 'submit->document-sheet#addColumn', 'data-turbo' => 'false']])->createView() : null,
@@ -451,106 +299,6 @@ class StaffController extends AbstractController
         return $this->redirectToRoute('staff_document_show', ['id' => $id]);
     }
 
-    #[Route('/queue', name: 'staff_queue', methods: ['GET', 'POST'])]
-    public function queue(
-        Request $request,
-        QueueService $queueService,
-        QueueTicketRepository $tickets,
-        #[CurrentUser] User $user,
-    ): Response {
-        $campus = $user->getCampus();
-        $unit = $user->getStaffUnit();
-        if (!$campus || !$unit) {
-            $this->addFlash('warning', 'Queue management requires a campus and SAS unit on your staff profile.');
-
-            return $this->redirectToRoute('staff_dashboard');
-        }
-
-        if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('queue-call', (string) $request->request->get('_token'))) {
-                throw $this->createAccessDeniedException();
-            }
-            $ticket = $queueService->callNext($campus, $unit);
-            if ($ticket) {
-                $this->addFlash('success', 'Called ticket #'.$ticket->getNumber().' — '.$ticket->getDisplayName());
-            } else {
-                $this->addFlash('info', 'No tickets waiting in the queue.');
-            }
-
-            return $this->redirectToRoute('staff_queue');
-        }
-
-        return $this->render('staff/queue.html.twig', [
-            'tickets' => $tickets->todayFor($campus, $unit),
-            'campus' => $campus,
-            'unit' => $unit,
-        ]);
-    }
-
-    #[Route('/announcements', name: 'staff_announcements', methods: ['GET'])]
-    public function announcements(AnnouncementRepository $announcements, #[CurrentUser] User $user, OfficeProfileContext $profiles, ClockInterface $clock): Response
-    {
-        return $this->render('staff/announcements/index.html.twig', [
-            'announcements' => $this->workspace->supports($user) ? $announcements->forArchiveView($clock->now()->modify('-7 days'), false) : $announcements->findBy([], ['publishedAt' => 'DESC'], 50),
-            'archived' => false,
-        ]);
-    }
-
-    #[Route('/announcements/archive', name: 'staff_announcements_archive', methods: ['GET'])]
-    public function archivedAnnouncements(AnnouncementRepository $announcements, #[CurrentUser] User $user, OfficeProfileContext $profiles, ClockInterface $clock): Response
-    {
-        if (!$this->workspace->supports($user)) {
-            throw $this->createAccessDeniedException();
-        }
-
-        return $this->render('staff/announcements/index.html.twig', ['announcements' => $announcements->forArchiveView($clock->now()->modify('-7 days'), true), 'archived' => true]);
-    }
-
-    #[Route('/announcements/new', name: 'staff_announcement_new', methods: ['GET', 'POST'])]
-    public function newAnnouncement(
-        Request $request,
-        EntityManagerInterface $entityManager,
-        UserRepository $users,
-        AppNotifier $notifier,
-        #[CurrentUser] User $user,
-    ): Response {
-        $announcement = new Announcement();
-        $announcement->setPublishedBy($user);
-        $form = $this->createForm(AnnouncementType::class, $announcement);
-        $form->handleRequest($request);
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            if ($announcement->getScope() === AnnouncementScope::University) {
-                $announcement->setCampus(null);
-            }
-            $entityManager->persist($announcement);
-            $entityManager->flush();
-
-            $recipients = array_filter(
-                $users->findByRole('ROLE_STUDENT'),
-                function (User $student) use ($announcement): bool {
-                    if ($announcement->getScope() !== AnnouncementScope::Campus || !$announcement->getCampus()) {
-                        return true;
-                    }
-
-                    return $student->getCampus()?->getId() === $announcement->getCampus()->getId();
-                }
-            );
-            $notifier->notifyMany(
-                $recipients,
-                $announcement->getTitle(),
-                $announcement->getBody(),
-                $this->generateUrl('portal_announcements')
-            );
-
-            $this->addFlash('success', 'Announcement published.');
-
-            return $this->redirectToRoute('staff_announcements');
-        }
-
-        return $this->render('staff/announcements/form.html.twig', ['form' => $form]);
-    }
-
     private function loadStaffAppointment(AppointmentRepository $appointments, int $id, User $user): \App\Entity\Appointment
     {
         $appointment = $appointments->find($id);
@@ -560,32 +308,6 @@ class StaffController extends AbstractController
         $this->assertStaffEntityAccess($user, $appointment->getCampus(), $appointment->getUnit());
 
         return $appointment;
-    }
-
-    private function loadStaffConcern(ConcernRepository $concerns, int $id, User $user): \App\Entity\Concern
-    {
-        $concern = $concerns->find($id);
-        if (!$concern) {
-            throw $this->createNotFoundException();
-        }
-        $unit = $concern->getAssignedUnit();
-        if ($concern->getReferredToUnit()) {
-            $unit = $concern->getReferredToUnit();
-        }
-        $this->assertStaffEntityAccess($user, $concern->getCampus(), $unit);
-
-        return $concern;
-    }
-
-    private function loadStaffService(ServiceRequestRepository $services, int $id, User $user): \App\Entity\ServiceRequest
-    {
-        $service = $services->find($id);
-        if (!$service) {
-            throw $this->createNotFoundException();
-        }
-        $this->assertStaffEntityAccess($user, $service->getCampus(), $service->getUnit());
-
-        return $service;
     }
 
     private function loadStaffDocument(DocumentRequestRepository $documents, int $id, User $user): \App\Entity\DocumentRequest

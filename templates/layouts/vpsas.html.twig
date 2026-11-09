@@ -3,7 +3,7 @@
 {% block body_class %}vpsas workspace-page{% endblock %}
 
 {% set workspace_title = 'VPSAS workspace' %}
-{% set workspace_label = 'Executive office' %}
+{% set workspace_label = app.user.roleLabel %}
 {% set workspace_home = 'vpsas_dashboard' %}
 {% set notification_count = notification_unread_count(app.user) %}
 {% set current_route = app.request.attributes.get('_route') %}

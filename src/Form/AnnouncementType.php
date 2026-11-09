@@ -21,19 +21,21 @@ class AnnouncementType extends AbstractType
             ->add('title', TextType::class)
             ->add('scope', EnumType::class, [
                 'class' => AnnouncementScope::class,
+                'choices' => $options['allowed_scopes'],
                 'choice_label' => static fn (AnnouncementScope $scope) => $scope->label(),
             ])
             ->add('campus', EntityType::class, [
                 'class' => Campus::class,
                 'choice_label' => 'name',
                 'required' => false,
-                'placeholder' => 'All campuses (university-wide)',
+                'placeholder' => 'Choose a campus for campus announcements',
             ])
             ->add('body', TextareaType::class, ['attr' => ['rows' => 8]]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
-        $resolver->setDefaults(['data_class' => Announcement::class]);
+        $resolver->setDefaults(['data_class' => Announcement::class, 'allowed_scopes' => [AnnouncementScope::University, AnnouncementScope::Campus]]);
+        $resolver->setAllowedTypes('allowed_scopes', 'array');
     }
 }

@@ -1,0 +1,2 @@
+<span class="notification-count chat-count" data-chat-badge-target="badge" aria-hidden="true"{% if count == 0 %} hidden{% endif %}>{{ count > 0 ? count : '' }}</span>
+<span class="visually-hidden" id="chat-unread-status" data-chat-badge-target="status" aria-live="polite" aria-atomic="true">{{ count > 0 ? count ~ ' unread ' ~ (count == 1 ? 'message' : 'messages') : 'No unread messages' }}</span>

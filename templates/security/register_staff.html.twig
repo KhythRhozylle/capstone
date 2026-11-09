@@ -1,0 +1,38 @@
+{% extends 'security/_signup_layout.html.twig' %}
+
+{% block title %}Staff registration · DUOL{% endblock %}
+
+{% block aside_copy %}
+    <h1>Join the SAS<br>staff workspace.</h1>
+    <p>Staff from the main campus and the other campuses can create an account to book appointments, request documents, read announcements and send messages.</p>
+{% endblock %}
+
+{% block form_title %}Create your staff account{% endblock %}
+
+{% block switch %}Are you a student? <a href="{{ path('app_register') }}">Register as a student</a>{% endblock %}
+
+{% set signup_steps = 4 %}
+{% block steps %}
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Basic information</legend>
+        <p>Enter your name as it appears on your records.</p>
+        {{ form_row(form.firstName) }}
+        {{ form_row(form.lastName) }}
+    </fieldset>
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Your account</legend>
+        <p>Use your school email and choose your campus.</p>
+        {{ form_row(form.email) }}
+        {{ form_row(form.campus) }}
+    </fieldset>
+    <fieldset class="signup-step " data-signup-steps-target="step">
+        <legend>Create a password</legend>
+        <p>Use at least 8 characters.</p>
+        {{ form_row(form.plainPassword) }}
+    </fieldset>
+    <fieldset class="signup-step" data-signup-steps-target="step">
+        <legend>Terms and privacy</legend>
+        <p>Please read this before you create your account.</p>
+        {{ include('security/_signup_terms.html.twig') }}
+    </fieldset>
+{% endblock %}

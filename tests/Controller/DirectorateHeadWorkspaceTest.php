@@ -81,31 +81,61 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
         $workspace = self::getContainer()->get(StaffWorkspace::class);
         $unit = $workspace->personalUnit($account);
         self::assertNotNull($unit, $email);
-        foreach (['/staff', '/staff/appointments', '/documentation', '/staff/specialist', '/staff/feedback', '/staff/announcements', '/staff/announcements/archive', '/messages', '/staff/activity', '/staff/appointments/calendar', '/staff/office-hours'] as $path) {
+        $isDirectorate = null !== StaffWorkspace::directorateCode($account);
+        $specialist = $unit->getName();
+        $paths = ['/staff', '/staff/appointments', '/documentation', '/staff/feedback', '/staff/announcements', '/staff/announcements/archive', '/messages', '/staff/activity', '/staff/appointments/calendar', '/staff/office-hours'];
+        foreach ($paths as $path) {
             $this->client->request('GET', $path);
             self::assertResponseIsSuccessful();
             $nav = $this->client->getCrawler()->filter('.side-nav')->text();
-            foreach (['Appointments', 'Documentation guide', 'Feedbacks', 'Specialist desk', 'Activity log'] as $label) {
+            self::assertSelectorCount(1, '.side-nav .side-nav-heading');
+            self::assertSelectorTextSame('.side-nav .side-nav-heading.sidebar-community-heading', 'Community');
+            self::assertSelectorNotExists('.side-nav .side-nav-group');
+            self::assertSelectorExists('.side-nav .sidebar-community-heading + a.side-nav-link.marketplace-link[href="/marketplace"] svg.nav-icon');
+            self::assertSelectorNotExists('.side-nav .marketplace-link.is-active, .side-nav .marketplace-link[aria-current]');
+            if (str_starts_with($path, '/staff/announcements')) {
+                $archived = str_ends_with($path, '/archive');
+                $archiveUrl = $archived ? '/staff/announcements' : '/staff/announcements/archive';
+                $archiveLabel = $archived ? 'Active announcements' : 'Announcement archive';
+                $canPublish = in_array($email, ['sds@norsu.edu.ph', 'sws@norsu.edu.ph', 'isps@norsu.edu.ph'], true);
+                $actionUrls = $this->client->getCrawler()->filter('.page-header .announcement-actions > a')->each(static fn ($action): string => $action->attr('href'));
+                self::assertSame($canPublish ? ['/staff/announcements/new', $archiveUrl] : [$archiveUrl], $actionUrls);
+                self::assertSelectorExists('.page-header .announcement-actions > a.topbar-icon[aria-label="'.$archiveLabel.'"][href="'.$archiveUrl.'"] svg.app-icon');
+            }
+            self::assertSelectorExists('.side-nav a.side-nav-link[href="/staff/activity"]');
+            foreach (['Appointments', 'Documentation guide', 'Feedbacks', 'Activity log'] as $label) {
                 self::assertStringContainsString($label, $nav, $email.' '.$path);
             }
-            foreach (['Service requests', 'Walk-in queue', 'Calendar', 'Office hours', 'VPSAS dashboard', 'CARE desk'] as $removed) {
+            // The menu is the VPSAS reference menu: no specialist or directorate desk entry.
+            self::assertStringNotContainsString('Directorate', $nav, $email.' '.$path);
+            self::assertSelectorNotExists('.side-nav a[href="/staff/specialist"]');
+            foreach (['Service requests', 'Concerns', 'Counseling and follow-ups', 'Walk-in queue', 'Calendar', 'Office hours', 'VPSAS dashboard', 'CARE desk'] as $removed) {
                 self::assertStringNotContainsString($removed, $nav, $email.' '.$path);
             }
             self::assertSelectorExists('a.topbar-icon[aria-label="Chat"]');
         }
         $this->client->request('GET', '/staff/specialist');
-        $specialist = StaffWorkspace::directorateCode($account) ? StaffWorkspace::directorateCode($account).' Directorate' : $unit->getName();
+        if ($isDirectorate) {
+            self::assertResponseStatusCodeSame(403);
+
+            $this->client->request('GET', '/staff/services');
+            self::assertResponseRedirects('/', 303);
+            $this->client->request('GET', '/staff/queue');
+            self::assertResponseStatusCodeSame(404);
+            self::assertSame(16, $this->manager->getRepository(User::class)->count([]));
+
+            return;
+        }
         self::assertSelectorTextContains('h1', $specialist);
         if ('CARE' === $unit->getCode()) {
-            self::assertSelectorTextContains('.side-nav', 'Counseling and follow-ups');
             self::assertSelectorTextContains('main', 'Counseling, assessments');
         } else {
             self::assertStringNotContainsString('Counseling and follow-ups', $this->client->getCrawler()->filter('.side-nav')->text());
         }
-        foreach (['/staff/services', '/staff/queue'] as $path) {
-            $this->client->request('GET', $path);
-            self::assertResponseStatusCodeSame(403);
-        }
+        $this->client->request('GET', '/staff/services');
+        self::assertResponseRedirects('/', 303);
+        $this->client->request('GET', '/staff/queue');
+        self::assertResponseStatusCodeSame(404);
         self::assertSame(16, $this->manager->getRepository(User::class)->count([]));
     }
 

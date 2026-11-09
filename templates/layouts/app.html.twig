@@ -1,6 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% block layout %}
+{% set chat_count = chat_unread_count(app.user) %}
 {% set workspace_title = workspace_title|default('SAS workspace') %}
 {% set workspace_label = workspace_label|default('Student affairs and services') %}
 {% set workspace_home = workspace_home|default('app_home') %}
@@ -30,9 +31,9 @@
                 {% include 'partials/_icon.html.twig' with {name: 'menu'} only %}
             </button>
             <div class="topbar-context"><span class="topbar-context-label">{{ workspace_title }}</span><span class="topbar-context-subtitle">Negros Oriental State University</span></div>
-            <div class="quick-search" data-controller="quick-search" data-action="keydown@window->quick-search#shortcut click@window->quick-search#outside">
+            <div class="quick-search" data-controller="quick-search" data-quick-search-url-value="{{ app.user ? path('app_search') : '' }}" data-action="keydown@window->quick-search#shortcut click@window->quick-search#outside">
                 {% include 'partials/_icon.html.twig' with {name: 'search', class: 'app-icon quick-search-icon'} only %}
-                <input type="search" placeholder="Search pages…" aria-label="Search workspace pages" autocomplete="off" data-quick-search-target="input" data-action="input->quick-search#filter focus->quick-search#filter keydown->quick-search#keydown">
+                <input type="search" placeholder="Search pages and records…" aria-label="Search workspace pages and records" autocomplete="off" data-quick-search-target="input" data-action="input->quick-search#filter focus->quick-search#filter keydown->quick-search#keydown">
                 <kbd aria-hidden="true">/</kbd>
                 <ul class="quick-results" role="listbox" hidden data-quick-search-target="results"></ul>
             </div>
@@ -45,7 +46,7 @@
                 {% endif %}
                 {% if app.user %}
                     {% set active_office_profile = office_profile(app.user) %}
-                    <a class="topbar-icon" href="{{ path('vpsas_chat') }}" aria-label="Chat" title="Chat">{% include 'partials/_icon.html.twig' with {name: 'chat'} only %}</a>
+                    <a class="topbar-icon chat-link" href="{{ path('vpsas_chat') }}" aria-label="Chat" aria-describedby="chat-unread-status" title="{{ chat_count > 0 ? 'Chat, ' ~ chat_count ~ ' unread ' ~ (chat_count == 1 ? 'message' : 'messages') : 'Chat' }}" data-controller="chat-badge" data-chat-badge-url-value="{{ path('chat_count') }}" data-chat-badge-target="link" data-action="focus@window->chat-badge#refresh visibilitychange@document->chat-badge#refresh">{% include 'partials/_icon.html.twig' with {name: 'chat'} only %}{% include 'partials/_chat_count.html.twig' with {count: chat_count} only %}</a>
                     {% if active_office_profile %}
                         {% include 'partials/_office_profile_menu.html.twig' with {profile: active_office_profile} %}
                     {% else %}
@@ -59,11 +60,6 @@
         </header>
         <div class="app-body">
             <main class="content" id="workspace-content" tabindex="-1" data-app-shell-target="content">
-                <nav class="workspace-breadcrumbs" aria-label="Breadcrumb">
-                    <a href="{{ path(workspace_home) }}">{% include 'partials/_icon.html.twig' with {name: 'home'} only %}<span>{{ workspace_title }}</span></a>
-                    {% include 'partials/_icon.html.twig' with {name: 'chevron'} only %}
-                    <span aria-current="page">{{ block('title') }}</span>
-                </nav>
                 {% block content %}{% endblock %}
                 <footer class="workspace-footer"><span>Negros Oriental State University</span><span>Office of Student Affairs &amp; Services</span></footer>
             </main>

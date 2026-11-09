@@ -4,7 +4,8 @@ namespace App\Form;
 
 use App\Entity\Campus;
 use App\Entity\OfficeDocumentRecord;
-use App\Enum\DocumentRecordStatus;
+use App\Entity\OfficeDocumentStatus;
+use App\Repository\OfficeDocumentStatusRepository;
 use App\Repository\CampusRepository;
 use App\Entity\User;
 use App\Service\OfficeProfileContext;
@@ -16,7 +17,6 @@ use Symfony\Component\Form\FormView;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
-use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\MoneyType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -25,7 +25,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class OfficeDocumentRecordType extends AbstractType
 {
-    public function __construct(private readonly Security $security, private readonly OfficeProfileContext $profiles, private readonly \App\Repository\OfficeDocumentColumnRepository $columns)
+    public function __construct(private readonly Security $security, private readonly OfficeProfileContext $profiles, private readonly \App\Repository\OfficeDocumentColumnRepository $columns, private readonly OfficeDocumentStatusRepository $statuses)
     {
     }
 
@@ -38,13 +38,14 @@ class OfficeDocumentRecordType extends AbstractType
         $releasedBy = $record->getReleasedBy();
         $builder->setAttribute('actor_name', $actorName);
         $builder->setAttribute('new_record', null === $record->getId());
-        $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use ($actorName, $receivedBy, $releasedBy): void {
+        $builder->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $event) use ($actorName, $receivedBy, $releasedBy): void {
             $data = $event->getData();
             if (!is_array($data)) {
                 return;
             }
             $data['receivedBy'] = $receivedBy;
-            $releasing = !empty($data['releasedAt']) || 'released' === ($data['status'] ?? null);
+            $status = isset($data['status']) && ctype_digit((string) $data['status']) ? $this->statuses->find((int) $data['status']) : null;
+            $releasing = !empty($data['releasedAt']) || (bool) $status?->isReleasing();
             $data['releasedBy'] = $releasedBy ?: ($releasing ? $actorName : '');
             $event->setData($data);
         });
@@ -53,7 +54,7 @@ class OfficeDocumentRecordType extends AbstractType
                 'class' => Campus::class,
                 'choice_label' => 'name',
                 'query_builder' => static fn (CampusRepository $repository) => $repository->createQueryBuilder('c')->orderBy('c.name', 'ASC'),
-                'placeholder' => 'Choose a campus',
+                'placeholder' => '',
             ])
             ->add('particular', TextareaType::class, ['label' => 'Particular', 'empty_data' => '', 'attr' => ['rows' => 3, 'maxlength' => 2000]])
             ->add('amount', MoneyType::class, ['currency' => 'PHP', 'input' => 'string', 'scale' => 2, 'empty_data' => '0', 'attr' => ['inputmode' => 'decimal']])
@@ -61,7 +62,13 @@ class OfficeDocumentRecordType extends AbstractType
             ->add('receivedBy', TextType::class, ['label' => 'Received by', 'empty_data' => '', 'attr' => ['maxlength' => 180, 'readonly' => true]])
             ->add('releasedAt', DateType::class, ['label' => 'Date released', 'widget' => 'single_text', 'input' => 'datetime_immutable', 'required' => false])
             ->add('releasedBy', TextType::class, ['label' => 'Released by', 'required' => false, 'attr' => ['maxlength' => 180, 'readonly' => true]])
-            ->add('status', EnumType::class, ['class' => DocumentRecordStatus::class, 'choice_label' => static fn (DocumentRecordStatus $status): string => $status->label()]);
+            ->add('status', EntityType::class, [
+                'class' => OfficeDocumentStatus::class,
+                'choice_label' => 'label',
+                'choice_attr' => static fn (OfficeDocumentStatus $status): array => ['data-bg' => $status->getColor(), 'data-fg' => $status->getTextColor()],
+                'query_builder' => static fn (OfficeDocumentStatusRepository $repository) => $repository->createQueryBuilder('s')->orderBy('s.id', 'ASC'),
+                'placeholder' => null === $record->getId() ? '' : false,
+            ]);
         $columns = $this->columns->forUnit($record->getUnit());
         foreach ($columns as $column) {
             $builder->add('column_'.$column->getId(), TextType::class, [
@@ -90,6 +97,10 @@ class OfficeDocumentRecordType extends AbstractType
         $attributes['data-office-document-identity-actor-value'] = $form->getConfig()->getAttribute('actor_name');
         $attributes['data-office-document-identity-new-value'] = $form->getConfig()->getAttribute('new_record') ? 'true' : 'false';
         $view->vars['attr'] = $attributes;
+        // A new row starts empty: the amount stays blank until the official types one.
+        if (!$form->isSubmitted() && $form->getConfig()->getAttribute('new_record') && isset($view['amount'])) {
+            $view['amount']->vars['value'] = '';
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void

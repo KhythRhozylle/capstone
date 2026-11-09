@@ -2,6 +2,7 @@ twig:
     file_name_pattern: '*.twig'
     form_themes:
         - 'form/password_theme.html.twig'
+        - 'form/document_type_suggestion_theme.html.twig'
     globals:
         sas_contact: '%app.contact%'
 

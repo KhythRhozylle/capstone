@@ -1,0 +1,20 @@
+{% if records %}
+<table class="sheet-archive-table">
+    <thead><tr><th>Campus</th><th>Particular</th><th>Amount</th><th>Received</th><th>Status</th><th>Archived</th><th><span class="visually-hidden">Restore</span></th></tr></thead>
+    <tbody>
+    {% for record in records %}
+        <tr data-archive-row>
+            <td>{{ record.campus.name }}</td>
+            <td>{{ record.particular }}</td>
+            <td>₱ {{ record.amount|number_format(2) }}</td>
+            <td>{{ record.receivedAt|date('M j, Y') }}</td>
+            <td>{{ record.status ? record.status.label : '' }}</td>
+            <td>{{ record.archivedAt|date('M j, Y g:i A', 'Asia/Manila') }}</td>
+            <td><button type="button" class="btn btn-sm btn-outline" data-action="document-sheet#restore" data-url="{{ path('office_document_restore', {id: record.id}) }}" data-token="{{ csrf_token('office-document-restore-' ~ record.id) }}">Restore</button></td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p class="sheet-dialog-empty">No archived documents. Documents you delete are kept here.</p>
+{% endif %}

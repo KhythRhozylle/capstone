@@ -1,0 +1,22 @@
+{# "Sign up" link plus the dialog asking which kind of account to create. #}
+<span data-controller="signup-chooser" data-action="turbo:before-cache@document->signup-chooser#close">
+    <a href="{{ path('app_register') }}" aria-haspopup="dialog" data-action="signup-chooser#open">Sign up</a>
+    <dialog class="signup-chooser" aria-labelledby="signup-chooser-title" data-signup-chooser-target="dialog" data-action="click->signup-chooser#closeOnBackdrop">
+        <div class="signup-chooser-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+        </div>
+        <h2 id="signup-chooser-title">Who’s signing up?</h2>
+        <p>Pick the kind of account you need. You can use your own campus details on the next page.</p>
+        <div class="signup-chooser-actions">
+            <a class="signup-chooser-option" href="{{ path('app_register') }}" data-turbo="false">
+                <strong>Student</strong>
+                <small>Enrolled at any NORSU campus</small>
+            </a>
+            <a class="signup-chooser-option" href="{{ path('app_register_staff') }}" data-turbo="false">
+                <strong>Staff</strong>
+                <small>Main campus or other campuses</small>
+            </a>
+        </div>
+        <button class="signup-chooser-close" type="button" autofocus data-action="signup-chooser#close">Not now</button>
+    </dialog>
+</span>

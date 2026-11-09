@@ -1,0 +1,11 @@
+{% if message.productName %}
+    <div class="chat-message-product">
+        <small>Product inquiry</small>
+        {% if message.marketplaceProduct %}
+            <a href="{{ path('marketplace_show', {id: message.marketplaceProduct.id}) }}">{{ message.productName }}</a>
+            <a class="chat-product-reply" href="{{ path('vpsas_chat_thread', {id: recipient.id}) }}">Reply about this listing</a>
+        {% else %}
+            <strong>{{ message.productName }}</strong><small>This listing is no longer available.</small>
+        {% endif %}
+    </div>
+{% endif %}

@@ -144,6 +144,7 @@ async function checkPage() {
         window.location.replace(continuation.url);
     } catch {
         bridge.querySelector('[data-session-message]').textContent = 'Unable to check your session. Refresh the page to try again.';
+        bridge.hidden = false;
     }
 }
 

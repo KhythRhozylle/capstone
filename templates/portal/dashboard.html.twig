@@ -9,15 +9,7 @@
 {% for a in appointments %}{% set events = events|merge([{date: a.scheduledAt|date('Y-m-d'), time: a.scheduledAt|date('g:i A'), title: a.unit.name, sub: a.mode.label, status: a.status.label, url: path('portal_appointment_show', {id: a.id})}]) %}{% endfor %}
 <div class="dash-layout">
 <div class="dash-main">
-{% set categories = activity.categories|filter(category => category.icon != 'request') %}
-{% set activity = {
-    categories: categories,
-    total: categories|reduce((total, category) => total + category.total, 0),
-    open: categories|reduce((total, category) => total + category.open, 0),
-    closed: categories|reduce((total, category) => total + category.closed, 0),
-    maximum: max([1]|merge(categories|map(category => category.open))|merge(categories|map(category => category.closed)))
-} %}
-{% set routes = ['portal_appointments', 'portal_concerns', 'portal_documents'] %}
+{% set routes = ['portal_appointments', 'portal_documents'] %}
 {{ include('partials/_activity_charts.html.twig', {metric_routes: routes}) }}
     <section class="panel">
         <div class="panel-header"><div><h2 class="panel-title">Announcements</h2><p class="panel-kicker">University and campus updates</p></div><a class="panel-link" href="{{ path('portal_announcements') }}">View all &rarr;</a></div>
@@ -29,7 +21,7 @@
     </section>
 </div>
 <aside class="dash-aside" aria-label="Schedule and shortcuts">
-    {{ include('partials/_promo_card.html.twig', {kicker: 'CARE counseling', title: 'Someone to talk to', text: 'Confidential guidance and support from the SAS counselors.', cta: 'Request support', route: 'portal_care'}) }}
+    {{ include('partials/_promo_card.html.twig', {kicker: 'Enterprise Marketplace', title: 'Buy and sell on campus', text: 'Browse products from the campus community or create your own listing.', cta: 'Browse marketplace', route: 'marketplace_index'}) }}
     {{ include('partials/_calendar_widget.html.twig', {events: events, calendar_route: 'portal_appointments'}) }}
 </aside>
 </div>

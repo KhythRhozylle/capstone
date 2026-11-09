@@ -73,18 +73,16 @@ class PerformanceTest extends KernelTestCase
         self::assertGreaterThan(0, $count);
         self::assertLessThanOrEqual(24, $count, 'Dashboard query count must not grow with campuses or enum cases.');
         self::assertSame(8, $stats['appointments']);
-        self::assertSame(8, $stats['concerns']);
         self::assertSame(8, $stats['documents']);
-        self::assertSame(8, $stats['serviceRequests']);
         self::assertSame(['Physical' => 4, 'Virtual' => 4], $stats['appointmentsByMode']);
         self::assertSame(4, $stats['appointmentsByStatus']['Pending approval']);
         self::assertSame(4, $stats['appointmentsByStatus']['Completed']);
         self::assertSame(0, $stats['appointmentsByStatus']['Approved']);
-        self::assertSame(['Resolved' => 8], $stats['concernsByStatus']);
-        self::assertSame(24.0, $stats['avgResolutionHours']);
+        self::assertSame(['students', 'appointments', 'documents', 'campusComparison', 'appointmentsByMode', 'appointmentsByStatus', 'satisfaction'], array_keys($stats));
         self::assertCount(8, $stats['campusComparison']);
         foreach ($stats['campusComparison'] as $row) {
-            self::assertSame([1, 1, 1, 1], [$row['appointments'], $row['concerns'], $row['services'], $row['documents']]);
+            self::assertSame(['name', 'appointments', 'documents'], array_keys($row));
+            self::assertSame([1, 1], [$row['appointments'], $row['documents']]);
         }
         // Counts are live after a write; no stale cross-user or statistics cache.
         $appointment = $this->manager->getRepository(Appointment::class)->findOneBy([]);

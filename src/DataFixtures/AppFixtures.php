@@ -39,6 +39,17 @@ class AppFixtures extends Fixture
             $campuses[$code] = $campus;
         }
 
+        foreach ([
+            ['pending', 'Pending', '#fce5cd', false],
+            ['approved', 'Approved', '#0b8043', false],
+            ['for_releasing', 'For releasing', '#b10202', false],
+            ['released', 'Released', '#ffe599', true],
+        ] as [$code, $label, $color, $releasing]) {
+            if (null === $manager->getRepository(\App\Entity\OfficeDocumentStatus::class)->findOneBy(['code' => $code])) {
+                $manager->persist(new \App\Entity\OfficeDocumentStatus($code, $label, $color, $releasing));
+            }
+        }
+
         $directorate = static function (string $code, string $name) use ($manager): SasDirectorate {
             $existing = $manager->getRepository(SasDirectorate::class)->findOneBy(['code' => $code]);
             if (null !== $existing) {
@@ -104,15 +115,14 @@ class AppFixtures extends Fixture
             $manager->persist($announcement);
         }
 
-        if (null === $manager->getRepository(Announcement::class)->findOneBy(['title' => 'OSAS walk-in hours — Dumaguete Main', 'scope' => AnnouncementScope::Campus, 'campus' => $campuses['MAIN']])) {
-            $campusAnn = new Announcement();
-            $campusAnn->setTitle('OSAS walk-in hours — Dumaguete Main');
-            $campusAnn->setBody('Walk-in queue at University OSAS is open 8:00 AM to 4:00 PM, Monday to Friday.');
-            $campusAnn->setScope(AnnouncementScope::Campus);
-            $campusAnn->setCampus($campuses['MAIN']);
-            $campusAnn->setPublishedBy($vpsas);
-            $manager->persist($campusAnn);
-        }
+        // if (null === $manager->getRepository(Announcement::class)->findOneBy(['title' => 'OSAS walk-in hours — Dumaguete Main', 'scope' => AnnouncementScope::Campus, 'campus' => $campuses['MAIN']])) {
+        //     $campusAnn = new Announcement();
+        //     $campusAnn->setTitle('OSAS walk-in hours — Dumaguete Main');
+        //     $campusAnn->setScope(AnnouncementScope::Campus);
+        //     $campusAnn->setCampus($campuses['MAIN']);
+        //     $campusAnn->setPublishedBy($vpsas);
+        //     $manager->persist($campusAnn);
+        // }
 
         $manager->flush();
     }

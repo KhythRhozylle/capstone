@@ -1,0 +1,7 @@
+<form method="post" action="{{ path('marketplace_contact', {id: product.id}) }}" class="marketplace-contact-form" data-controller="marketplace">
+    <input type="hidden" name="_token" value="{{ csrf_token('marketplace-contact-' ~ product.id) }}">
+    <button class="btn{{ compact|default(false) ? ' btn-sm' : '' }} marketplace-submit" type="submit" aria-label="Contact seller about {{ product.name }}">
+        {% include 'partials/_icon.html.twig' with {name: 'chat'} only %}
+        <span class="marketplace-submit-label">Contact Seller</span> <span class="marketplace-submit-pending" role="status">Opening chat…</span>
+    </button>
+</form>

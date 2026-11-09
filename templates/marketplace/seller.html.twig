@@ -1,0 +1,8 @@
+{% extends 'marketplace/base.html.twig' %}
+{% block title %}{{ seller.fullName ?: 'Marketplace member' }} · Seller profile{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ seller.id == app.user.id ? 'My marketplace listings' : 'Seller profile' }}</h1><p class="page-description">Browse products shared by this community member.</p></div><div class="marketplace-header-actions"><a class="btn btn-outline" href="{{ path('marketplace_index') }}">Back to marketplace</a>{% if seller.id == app.user.id %}<a class="btn" href="{{ path('marketplace_new') }}">+ Create listing</a>{% endif %}</div></div>
+<section class="panel marketplace-profile-card">{% include 'marketplace/_seller.html.twig' with {seller: seller, large: true, caption: 'NORSU-SAS marketplace member'} only %}{% if seller.campus %}<p class="marketplace-campus">{{ seller.campus.name }}</p>{% endif %}</section>
+<div class="marketplace-results-heading"><h2>{{ products|length }} {{ products|length == 1 ? 'listing' : 'listings' }}</h2><span>Newest first</span></div>
+{% if products|length %}<div class="marketplace-grid">{% for product in products %}{% include 'marketplace/_card.html.twig' with {product: product} only %}{% endfor %}</div>{% else %}<section class="panel empty-state marketplace-empty">{% include 'partials/_icon.html.twig' with {name: 'marketplace'} only %}<h2>No listings yet</h2><p>{{ seller.id == app.user.id ? 'Create a listing to share your products with the community.' : 'This seller has no active listings.' }}</p>{% if seller.id == app.user.id %}<a class="btn" href="{{ path('marketplace_new') }}">Create a listing</a>{% endif %}</section>{% endif %}
+{% endblock %}

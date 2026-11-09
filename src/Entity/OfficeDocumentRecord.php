@@ -2,7 +2,6 @@
 
 namespace App\Entity;
 
-use App\Enum\DocumentRecordStatus;
 use App\Repository\OfficeDocumentRecordRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -54,12 +53,26 @@ class OfficeDocumentRecord
     #[Assert\Length(max: 180)]
     private ?string $releasedBy = null;
 
-    #[ORM\Column(enumType: DocumentRecordStatus::class)]
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
     #[Assert\NotNull]
-    private ?DocumentRecordStatus $status = DocumentRecordStatus::Pending;
+    private ?OfficeDocumentStatus $status = null;
 
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $extraData = [];
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $archivedAt = null;
+
+    public function getArchivedAt(): ?\DateTimeImmutable
+    {
+        return $this->archivedAt;
+    }
+
+    public function setArchivedAt(?\DateTimeImmutable $archivedAt): void
+    {
+        $this->archivedAt = $archivedAt;
+    }
 
     public function getExtraData(): array
     {
@@ -156,12 +169,12 @@ class OfficeDocumentRecord
         $this->releasedBy = $releasedBy;
     }
 
-    public function getStatus(): ?DocumentRecordStatus
+    public function getStatus(): ?OfficeDocumentStatus
     {
         return $this->status;
     }
 
-    public function setStatus(?DocumentRecordStatus $status): void
+    public function setStatus(?OfficeDocumentStatus $status): void
     {
         $this->status = $status;
     }
@@ -170,7 +183,7 @@ class OfficeDocumentRecord
     #[Assert\Callback]
     public function validateRelease(ExecutionContextInterface $context): void
     {
-        if (DocumentRecordStatus::Released !== $this->status) {
+        if (!$this->status?->isReleasing()) {
             return;
         }
         if (null === $this->releasedAt) {

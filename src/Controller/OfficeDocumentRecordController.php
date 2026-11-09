@@ -128,13 +128,93 @@ class OfficeDocumentRecordController extends AbstractController
         if (!$this->isCsrfTokenValid('office-document-delete-'.$id, (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $register->delete($record, $user);
+        $register->archive($record, $user);
         if ('json' === $request->getPreferredFormat()) {
-            return $this->json(['deleted' => true]);
+            return $this->json(['deleted' => true, 'archived' => true]);
         }
-        $this->addFlash('success', 'Office document deleted.');
+        $this->addFlash('success', 'Office document moved to the archive.');
 
         return $this->redirectToRoute('staff_documents', status: Response::HTTP_SEE_OTHER);
+    }
+
+    #[Route('/staff/document-records/archive', name: 'office_documents_archive', methods: ['GET'])]
+    public function archive(#[CurrentUser] User $user, OfficeDocumentRecordRepository $records, OfficeDocumentRegister $register): Response
+    {
+        $register->create($user);
+
+        return $this->render('staff/document_records/_archive.html.twig', ['records' => $records->forOfficial($user, true)]);
+    }
+
+    #[Route('/staff/document-records/{id}/restore', name: 'office_document_restore', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function restore(int $id, Request $request, #[CurrentUser] User $user, OfficeDocumentRecordRepository $records, OfficeDocumentRegister $register, \App\Service\OfficeDocumentRowForm $rowForms): Response
+    {
+        $record = $this->load($id, $user, $records, $register);
+        if (!$this->isCsrfTokenValid('office-document-restore-'.$id, (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $register->restore($record, $user);
+
+        return $this->json(['html' => $this->renderView('staff/document_records/_row.html.twig', ['record' => $record, 'form' => $rowForms->create($record)->createView(), 'columns' => $this->columns->forOfficial($user)])]);
+    }
+
+    #[Route('/staff/campuses/new', name: 'office_campus_new', defaults: ['id' => null], methods: ['POST'])]
+    #[Route('/staff/campuses/{id}/edit', name: 'office_campus_edit', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function campus(Request $request, #[CurrentUser] User $user, OfficeDocumentRegister $register, \App\Repository\CampusRepository $campuses, \Doctrine\ORM\EntityManagerInterface $manager, ?int $id = null): Response
+    {
+        $register->create($user);
+        if (!$this->isCsrfTokenValid('office-campus', (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $name = trim((string) $request->request->get('name'));
+        if ('' === $name || mb_strlen($name) > 180) {
+            return $this->json(['message' => 'Enter a campus name of up to 180 characters.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if ($campuses->nameTaken($name, $id)) {
+            return $this->json(['message' => 'A campus with this name already exists.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if (null === $id) {
+            $code = strtoupper(substr(preg_replace('/[^A-Za-z0-9]+/', '-', $name) ?: 'CAMPUS', 0, 24)).'-'.strtoupper(bin2hex(random_bytes(3)));
+            $campus = new \App\Entity\Campus($code, $name);
+            $manager->persist($campus);
+        } else {
+            $campus = $campuses->find($id) ?? throw $this->createNotFoundException();
+            $campus->setName($name);
+        }
+        $manager->flush();
+
+        return $this->json(['id' => $campus->getId(), 'name' => $campus->getName()], null === $id ? Response::HTTP_CREATED : Response::HTTP_OK);
+    }
+
+    #[Route('/staff/document-statuses/new', name: 'office_status_new', defaults: ['id' => null], methods: ['POST'])]
+    #[Route('/staff/document-statuses/{id}/edit', name: 'office_status_edit', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function status(Request $request, #[CurrentUser] User $user, OfficeDocumentRegister $register, \App\Repository\OfficeDocumentStatusRepository $statuses, \Doctrine\ORM\EntityManagerInterface $manager, ?int $id = null): Response
+    {
+        $register->create($user);
+        if (!$this->isCsrfTokenValid('office-status', (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
+        $label = trim((string) $request->request->get('name'));
+        $color = strtolower((string) $request->request->get('color', '#e2e8f0'));
+        if ('' === $label || mb_strlen($label) > 80) {
+            return $this->json(['message' => 'Enter a status name of up to 80 characters.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if (!preg_match('/^#[0-9a-f]{6}$/D', $color)) {
+            return $this->json(['message' => 'Choose a valid colour.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if ($statuses->labelTaken($label, $id)) {
+            return $this->json(['message' => 'A status with this name already exists.'], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+        if (null === $id) {
+            $status = new \App\Entity\OfficeDocumentStatus('custom_'.bin2hex(random_bytes(6)), $label, $color);
+            $manager->persist($status);
+        } else {
+            $status = $statuses->find($id) ?? throw $this->createNotFoundException();
+            $status->setLabel($label);
+            $status->setColor($color);
+        }
+        $manager->flush();
+
+        return $this->json(['id' => $status->getId(), 'name' => $status->getLabel(), 'color' => $status->getColor(), 'textColor' => $status->getTextColor()], null === $id ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
 
     #[Route('/staff/document-records/print', name: 'office_documents_print', defaults: ['pdf' => false], methods: ['GET'])]

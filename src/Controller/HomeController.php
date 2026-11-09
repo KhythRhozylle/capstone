@@ -39,7 +39,11 @@ class HomeController extends AbstractController
         #[Autowire('%kernel.project_dir%')] string $projectDir,
     ): Response {
         if ($user instanceof User) {
-            if ($user->isStudent()) {
+            if ($this->isGranted('ROLE_PUBLICATION')) {
+                return $this->redirectToRoute('staff_announcements');
+            }
+
+            if ($user->isStudent() || $user->isEmployee()) {
                 return $this->redirectToRoute('portal_dashboard');
             }
 
@@ -48,7 +52,7 @@ class HomeController extends AbstractController
             }
 
             if ($this->isGranted('ROLE_GUIDANCE')) {
-                return $this->redirectToRoute('care_dashboard');
+                return $this->redirectToRoute('staff_dashboard');
             }
 
             if ($user->isStaff()) {

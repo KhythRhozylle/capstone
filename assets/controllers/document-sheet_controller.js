@@ -1,6 +1,9 @@
 /* stimulusFetch: 'lazy' */
 import { Controller } from '@hotwired/stimulus';
 
+const MANAGE = '__manage__';
+const KINDS = {campus: 'campuses', status: 'statuses'};
+
 export default class extends Controller {
     stateFor(row) {
         this.rows ??= new Map();
@@ -8,16 +11,72 @@ export default class extends Controller {
         return this.rows.get(row);
     }
 
+    connect() {
+        this.refresh();
+        this.observer = new MutationObserver(() => this.refresh());
+        this.observer.observe(this.element, {childList: true, subtree: true});
+    }
+
+    refresh() {
+        this.markEmptyDates(this.element);
+        Object.entries(KINDS).forEach(([kind, plural]) => {
+            if (!this.element.querySelector('[data-' + kind + '-dialog]')) return;
+            this.selects(kind).forEach((select) => {
+                if (!select.querySelector('option[value="' + MANAGE + '"]')) {
+                    select.append(new Option('+ Add or edit ' + plural + '…', MANAGE));
+                }
+            });
+        });
+    }
+
+    selects(kind) {
+        return this.element.querySelectorAll('select[name$="[' + kind + ']"]');
+    }
+
+    paintStatus(select) {
+        const cell = select.closest('td');
+        const option = select.selectedOptions[0];
+        if (!cell) return;
+        if (option?.dataset.bg) {
+            cell.style.setProperty('--status-bg', option.dataset.bg);
+            cell.style.setProperty('--status-fg', option.dataset.fg);
+        } else {
+            cell.style.removeProperty('--status-bg');
+            cell.style.removeProperty('--status-fg');
+        }
+    }
+
+    remember(event) {
+        const field = event.target;
+        if (field.matches?.('select[name$="[campus]"], select[name$="[status]"]') && field.value !== MANAGE) field.dataset.previous = field.value;
+    }
+
+    // Hides the browser's "mm/dd/yyyy" hint on empty date cells until the cell is focused.
+    markEmptyDates(root) {
+        root.querySelectorAll('input[type="date"]').forEach((input) => {
+            const empty = String(input.value === '');
+            if (input.dataset.empty !== empty) input.dataset.empty = empty;
+        });
+    }
+
     disconnect() {
+        this.observer?.disconnect();
         this.rows?.forEach((state) => clearTimeout(state.timer));
     }
 
     dirty(event) {
         const row = event.target.closest('[data-document-sheet-row]');
         if (!row || event.target.readOnly) return;
+        if (event.target.value === MANAGE) {
+            event.target.value = event.target.dataset.previous ?? event.target.querySelector('option[selected]')?.value ?? '';
+            this.openManager(event.target.name.endsWith('[status]') ? 'status' : 'campus');
+            return;
+        }
         const state = this.stateFor(row);
+        if (event.target.type === 'date') this.markEmptyDates(row);
         state.revision++;
         state.dirty = true;
+        if (event.target.name?.endsWith('[status]')) this.paintStatus(event.target);
         row.classList.add('is-dirty');
         this.message(row, state.saving ? 'Saving latest changes...' : 'Waiting to save...');
         this.schedule(row, event.type === 'input' ? 800 : 100);
@@ -142,9 +201,7 @@ export default class extends Controller {
 
     async addRow(event) {
         const button = event.currentTarget;
-        const menu = button.closest('details');
-        const count = Number(menu.querySelector?.('[data-row-count]')?.value || 1);
-        menu.open = false;
+        const count = 1;
         if (button.disabled) return;
         button.disabled = true;
         this.toolbarMessage('Adding rows...');
@@ -165,8 +222,137 @@ export default class extends Controller {
         }
     }
 
+    openManager(kind) {
+        const dialog = this.element.querySelector('[data-' + kind + '-dialog]');
+        dialog.querySelector('[data-manager-error]').textContent = '';
+        dialog.showModal();
+    }
+
+    async saveItem(event) {
+        const button = event.currentTarget;
+        const dialog = button.closest('dialog');
+        const kind = dialog.dataset.kind;
+        const holder = button.parentElement;
+        const input = holder.querySelector('input[type="text"]');
+        const color = holder.querySelector('input[type="color"]');
+        const isNew = holder.matches('.sheet-manager-add');
+        const error = dialog.querySelector('[data-manager-error]');
+        const name = input.value.trim();
+        if (!name || button.disabled) {
+            error.textContent = 'Enter a name.';
+            return;
+        }
+        button.disabled = true;
+        error.textContent = '';
+        const body = new FormData();
+        body.set('name', name);
+        if (color) body.set('color', color.value);
+        body.set('_token', dialog.dataset.token);
+        try {
+            const response = await fetch(button.dataset.url, {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json'}, body, signal: AbortSignal.timeout(15000)});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Unable to save. Please try again.');
+            if (isNew) {
+                this.addItem(dialog, kind, data);
+                input.value = '';
+            } else {
+                this.selects(kind).forEach((select) => {
+                    const option = Array.from(select.options).find((item) => item.value === String(data.id));
+                    if (!option) return;
+                    option.textContent = data.name;
+                    if (kind === 'status') {
+                        option.dataset.bg = data.color;
+                        option.dataset.fg = data.textColor;
+                        this.paintStatus(select);
+                    }
+                });
+            }
+            this.toolbarMessage(isNew ? 'Added.' : 'Saved.');
+        } catch (failure) {
+            error.textContent = failure.message;
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    addItem(dialog, kind, item) {
+        const row = document.createElement('li');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = item.name;
+        input.maxLength = 180;
+        input.setAttribute('aria-label', 'Name');
+        row.append(input);
+        if (kind === 'status') {
+            const color = document.createElement('input');
+            color.type = 'color';
+            color.value = item.color;
+            color.setAttribute('aria-label', 'Colour');
+            row.append(color);
+        }
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.className = 'btn btn-sm btn-outline';
+        save.textContent = 'Save';
+        save.dataset.action = 'document-sheet#saveItem';
+        save.dataset.url = dialog.dataset.editUrl.replace('__id__', item.id);
+        row.append(save);
+        dialog.querySelector('[data-manager-list]').append(row);
+        this.selects(kind).forEach((select) => {
+            const manage = select.querySelector('option[value="' + MANAGE + '"]');
+            const option = new Option(item.name, String(item.id));
+            if (kind === 'status') {
+                option.dataset.bg = item.color;
+                option.dataset.fg = item.textColor;
+            }
+            select.insertBefore(option, manage);
+        });
+    }
+
+    closeDialog(event) {
+        event.currentTarget.closest('dialog').close();
+    }
+
+    async openArchive(event) {
+        const dialog = this.element.querySelector('[data-archive-dialog]');
+        const body = dialog.querySelector('[data-archive-body]');
+        body.textContent = 'Loading...';
+        dialog.showModal();
+        try {
+            const response = await fetch(event.currentTarget.dataset.url, {credentials: 'same-origin', headers: {Accept: 'text/html'}, signal: AbortSignal.timeout(15000)});
+            if (!response.ok) throw new Error();
+            body.innerHTML = await response.text();
+        } catch (error) {
+            body.textContent = 'Unable to load the archive. Please try again.';
+        }
+    }
+
+    async restore(event) {
+        const button = event.currentTarget;
+        if (button.disabled) return;
+        button.disabled = true;
+        const body = new FormData();
+        body.set('_token', button.dataset.token);
+        try {
+            const response = await fetch(button.dataset.url, {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json'}, body, signal: AbortSignal.timeout(15000)});
+            if (!response.ok) throw new Error('Unable to restore this document. Please try again.');
+            const data = await response.json();
+            const sheet = this.element.querySelector('tbody');
+            const restored = this.rowFrom(data.html);
+            sheet.insertBefore(restored, sheet.querySelector('[data-new="true"]'));
+            const table = button.closest('table');
+            button.closest('tr').remove();
+            if (!table.querySelector('tbody tr')) {
+                table.replaceWith(Object.assign(document.createElement('p'), {className: 'sheet-dialog-empty', textContent: 'No archived documents. Documents you delete are kept here.'}));
+            }
+            this.toolbarMessage('Document restored to the register.');
+        } catch (error) {
+            button.disabled = false;
+            this.toolbarMessage(error.message);
+        }
+    }
+
     showColumn(event) {
-        event.currentTarget.closest('details').open = false;
         const editor = this.element.querySelector('[data-column-editor]');
         editor.hidden = false;
         editor.querySelector('input:not([type="hidden"])').focus();
@@ -233,7 +419,7 @@ export default class extends Controller {
         const button = event.currentTarget;
         const row = button.closest('[data-document-sheet-row]');
         const state = this.stateFor(row);
-        if (state.saving || !window.confirm('Delete this office document record?')) return;
+        if (state.saving || !window.confirm('Delete this document? It will be moved to the archive, where you can restore it.')) return;
         clearTimeout(state.timer);
         state.saving = true;
         this.busy(row, true);
@@ -264,6 +450,7 @@ export default class extends Controller {
 
     message(row, text) {
         row.querySelector('[data-row-message]').textContent = text;
+        this.toolbarMessage(text);
     }
 
     busy(row, active) {

@@ -27,6 +27,13 @@ class OfficeMessage
     #[ORM\Column(length: 180)]
     private string $senderName;
 
+    #[ORM\ManyToOne(targetEntity: MarketplaceProduct::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?MarketplaceProduct $marketplaceProduct = null;
+
+    #[ORM\Column(length: 160, nullable: true)]
+    private ?string $productName = null;
+
     #[ORM\Column(length: 2000)]
     #[Assert\Length(max: 2000)]
     private string $body = '';
@@ -151,6 +158,31 @@ class OfficeMessage
     public function getSenderName(): string
     {
         return $this->senderName;
+    }
+
+    public function getMarketplaceProduct(): ?MarketplaceProduct
+    {
+        return $this->marketplaceProduct;
+    }
+
+    public function getProductName(): ?string
+    {
+        return $this->productName;
+    }
+
+    public function associateMarketplaceProduct(MarketplaceProduct $product): void
+    {
+        if (!in_array($product->getSeller()->getId(), [$this->sender->getId(), $this->recipient->getId()], true)) {
+            throw new \InvalidArgumentException('The seller must be part of the conversation.');
+        }
+        $this->marketplaceProduct = $product;
+        $this->productName = $product->getName();
+    }
+
+    public function clearMarketplaceProduct(): void
+    {
+        $this->marketplaceProduct = null;
+        $this->productName = null;
     }
 
     public function getBody(): string

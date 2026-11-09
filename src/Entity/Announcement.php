@@ -7,6 +7,7 @@ use App\Repository\AnnouncementRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: AnnouncementRepository::class)]
 class Announcement
@@ -93,6 +94,14 @@ class Announcement
         $this->campus = $campus;
 
         return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateAudience(ExecutionContextInterface $context): void
+    {
+        if (AnnouncementScope::Campus === $this->scope && null === $this->campus) {
+            $context->buildViolation('Choose a campus for a campus announcement.')->atPath('campus')->addViolation();
+        }
     }
 
     public function getPublishedBy(): User

@@ -12,11 +12,13 @@ use App\Service\ChatMessageSender;
 use App\Service\ChatPhotoStorage;
 use App\Service\ChatFileStorage;
 use App\Service\OfficeProfileContext;
+use App\Service\MarketplaceConversationContext;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +30,14 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[IsGranted('IS_AUTHENTICATED_REMEMBERED')]
 class OfficeChatController extends AbstractController
 {
+    #[Route('/messages/count', name: 'chat_count', methods: ['GET'])]
+    public function count(ChatInbox $inbox, #[CurrentUser] User $user): JsonResponse
+    {
+        return $this->json(['unreadCount' => $inbox->unreadCount($user)], headers: [
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
     #[Route('/messages/search', name: 'chat_search', methods: ['GET'])]
     public function search(ChatInbox $inbox, #[CurrentUser] User $user, #[MapQueryString] ChatInboxQuery $query = new ChatInboxQuery()): Response
     {
@@ -39,26 +49,44 @@ class OfficeChatController extends AbstractController
 
     #[Route('/messages', name: 'vpsas_chat', methods: ['GET'])]
     #[Route('/messages/{id}', name: 'vpsas_chat_thread', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function index(Request $request, UserRepository $users, OfficeProfileContext $profiles, ChatInbox $inbox, ChatMessageSender $sender, #[CurrentUser] User $user, #[MapQueryString] ChatInboxQuery $query = new ChatInboxQuery(), ?int $id = null): Response
+    public function index(Request $request, UserRepository $users, OfficeProfileContext $profiles, ChatInbox $inbox, ChatMessageSender $sender, MarketplaceConversationContext $productContext, #[CurrentUser] User $user, #[MapQueryString] ChatInboxQuery $query = new ChatInboxQuery(), ?int $id = null): Response
     {
         $recipient = null === $id ? null : $users->find($id);
         if (null !== $id && null === $recipient) {
             throw $this->createNotFoundException('User not found.');
         }
         if ($recipient?->getId() === $user->getId()) {
+            if (in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+                $parameters = ['view' => $query->view];
+                if ('' !== trim($query->q)) {
+                    $parameters['q'] = $query->q;
+                }
+
+                return $this->redirectToRoute('vpsas_chat', $parameters, Response::HTTP_SEE_OTHER);
+            }
+
             throw $this->createAccessDeniedException('Choose another user to message.');
         }
+        $product = $productContext->resolve($query->product, $user, $recipient);
+        $threadParameters = ['id' => $recipient?->getId()];
+
         $form = null;
         $messages = [];
         if ($recipient) {
-            $message = new OfficeMessage($user, $recipient, $profiles->supports($user) ? $profiles->current($user)->label() : $user->getFullName());
+            $message = new OfficeMessage($user, $recipient, $product ? $user->getFullName() : $profiles->actorName($user));
+            if ($product) {
+                $message->associateMarketplaceProduct($product);
+            }
             $form = $this->createForm(OfficeMessageType::class, $message);
             $form->handleRequest($request);
             if ($form->isSubmitted() && $form->isValid()) {
                 try {
                     $sender->send($message);
 
-                    return $this->redirectToRoute('vpsas_chat_thread', ['id' => $recipient->getId()], 303);
+                    return $this->redirectToRoute('vpsas_chat_thread', $threadParameters, 303);
+                } catch (\DomainException $error) {
+                    $product = null;
+                    $form->addError(new FormError($error->getMessage()));
                 } catch (FileException) {
                     $form->addError(new FormError('The attachment could not be saved. Please select it again and retry.'));
                 }
@@ -71,7 +99,7 @@ class OfficeChatController extends AbstractController
         return $this->render('vpsas/chat.html.twig', [
             'rows' => $rows, 'recipient' => $recipient, 'messages' => $messages,
             'form' => $form?->createView(), 'view' => $query->view, 'searching' => $searching,
-            'query' => $query->q, 'archived' => $recipient && $inbox->isArchived($user, $recipient),
+            'product' => $product, 'query' => $query->q, 'archived' => $recipient && $inbox->isArchived($user, $recipient),
         ], new Response(status: $form?->isSubmitted() && !$form->isValid() ? 422 : 200, headers: ['Cache-Control' => 'private, no-store']));
     }
 

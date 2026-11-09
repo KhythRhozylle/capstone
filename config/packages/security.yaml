@@ -24,6 +24,8 @@ security:
                 path: app_logout
 
     role_hierarchy:
+        # Staff outside SAS use the same member portal as students, and nothing under /staff.
+        ROLE_EMPLOYEE: ROLE_STUDENT
         ROLE_STAFF: ROLE_USER
         ROLE_GUIDANCE: ROLE_STAFF
         ROLE_DIRECTOR: ROLE_STAFF
@@ -31,10 +33,11 @@ security:
         ROLE_VPSAS: [ROLE_DIRECTOR, ROLE_GUIDANCE, ROLE_VPSAS_SECRETARIAT]
 
     access_control:
+        - { path: ^/marketplace, roles: IS_AUTHENTICATED_REMEMBERED }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/register, roles: PUBLIC_ACCESS }
-        - { path: ^/verify, roles: PUBLIC_ACCESS }
         - { path: ^/vpsas, roles: ROLE_VPSAS }
+        - { path: '^/staff/announcements(?:/|$)', roles: IS_AUTHENTICATED_REMEMBERED }
         - { path: ^/staff, roles: ROLE_STAFF }
         - { path: ^/care, roles: ROLE_GUIDANCE }
         - { path: ^/portal, roles: ROLE_STUDENT }

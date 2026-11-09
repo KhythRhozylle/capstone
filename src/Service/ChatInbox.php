@@ -16,6 +16,16 @@ class ChatInbox
     ) {
     }
 
+    public function unreadCount(User $user): int
+    {
+        // Match the per-conversation rule, including unread messages in archived chats.
+        return (int) $this->manager->createQuery('SELECT COUNT(m.id) FROM App\Entity\OfficeMessage m
+            WHERE m.recipient = :self AND m.sender != :self AND m.readAt IS NULL
+            AND NOT EXISTS (SELECT reply.id FROM App\Entity\OfficeMessage reply
+                WHERE reply.sender = :self AND reply.recipient = m.sender AND reply.id > m.id)')
+            ->setParameter('self', $user)->getSingleScalarResult();
+    }
+
     /** @return list<array{person: User, last: ?OfficeMessage, unreadCount: int}> */
     public function search(User $user, string $query): array
     {
@@ -35,8 +45,8 @@ class ChatInbox
     /** @return list<array{person: User, last: OfficeMessage, unreadCount: int}> */
     public function conversations(User $user, string $view): array
     {
-        $latest = $this->manager->createQuery('SELECT m, s, r FROM App\Entity\OfficeMessage m JOIN m.sender s JOIN m.recipient r
-            WHERE (m.sender = :self OR m.recipient = :self) AND NOT EXISTS (
+        $latest = $this->manager->createQuery('SELECT m, s, r, product FROM App\Entity\OfficeMessage m JOIN m.sender s JOIN m.recipient r LEFT JOIN m.marketplaceProduct product
+            WHERE (m.sender = :self OR m.recipient = :self) AND m.sender != m.recipient AND NOT EXISTS (
                 SELECT n.id FROM App\Entity\OfficeMessage n WHERE n.id > m.id AND
                 ((n.sender = m.sender AND n.recipient = m.recipient) OR (n.sender = m.recipient AND n.recipient = m.sender))
             ) ORDER BY m.createdAt DESC, m.id DESC')->setParameter('self', $user)->getResult();
@@ -66,7 +76,7 @@ class ChatInbox
             return [];
         }
         $contacts = array_map(static fn (array $row) => $row['person']->getId(), $rows);
-        $counts = $this->manager->createQuery('SELECT IDENTITY(m.sender) AS sender, COUNT(m.id) AS received FROM App\Entity\OfficeMessage m WHERE m.recipient = :self AND m.sender IN (:contacts) AND m.readAt IS NULL
+        $counts = $this->manager->createQuery('SELECT IDENTITY(m.sender) AS sender, COUNT(m.id) AS received FROM App\Entity\OfficeMessage m WHERE m.recipient = :self AND m.sender != :self AND m.sender IN (:contacts) AND m.readAt IS NULL
             AND NOT EXISTS (SELECT reply.id FROM App\Entity\OfficeMessage reply WHERE reply.sender = :self AND reply.recipient = m.sender AND reply.id > m.id)
             GROUP BY m.sender')
             ->setParameter('self', $user)->setParameter('contacts', $contacts)->getScalarResult();
@@ -78,7 +88,7 @@ class ChatInbox
     /** @return list<OfficeMessage> */
     public function openConversation(User $user, User $contact): array
     {
-        $messages = $this->manager->createQuery('SELECT m FROM App\Entity\OfficeMessage m WHERE (m.sender = :self AND m.recipient = :other) OR (m.sender = :other AND m.recipient = :self) ORDER BY m.createdAt ASC, m.id ASC')
+        $messages = $this->manager->createQuery('SELECT m, product FROM App\Entity\OfficeMessage m LEFT JOIN m.marketplaceProduct product WHERE (m.sender = :self AND m.recipient = :other) OR (m.sender = :other AND m.recipient = :self) ORDER BY m.createdAt ASC, m.id ASC')
             ->setParameter('self', $user)->setParameter('other', $contact)->getResult();
         $changed = false;
         foreach ($messages as $message) {

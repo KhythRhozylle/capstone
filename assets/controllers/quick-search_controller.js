@@ -1,11 +1,18 @@
 import { Controller } from '@hotwired/stimulus';
 
-// Jump-to-page search over the workspace navigation. Press "/" to focus it.
+// Search over the workspace navigation and the records the user can see. Press "/" to focus it.
 export default class extends Controller {
     static targets = ['input', 'results'];
+    static values = {url: String};
 
     connect() {
         this.active = -1;
+        this.groups = [];
+    }
+
+    disconnect() {
+        clearTimeout(this.timer);
+        this.request?.abort();
     }
 
     pages() {
@@ -18,37 +25,83 @@ export default class extends Controller {
 
     filter() {
         const query = this.inputTarget.value.trim().toLowerCase();
-        const matches = this.pages().filter((page) => !query || `${page.label} ${page.group}`.toLowerCase().includes(query));
+        this.pageMatches = this.pages().filter((page) => !query || `${page.label} ${page.group}`.toLowerCase().includes(query));
+        this.groups = [];
+        this.pending = false;
+        this.render(query);
+        clearTimeout(this.timer);
+        this.request?.abort();
+        if (this.urlValue && query.length >= 2) {
+            this.pending = true;
+            this.timer = setTimeout(() => this.fetchRecords(query), 250);
+        }
+    }
+
+    async fetchRecords(query) {
+        this.request = new AbortController();
+        try {
+            const response = await fetch(`${this.urlValue}?q=${encodeURIComponent(query)}`, {credentials: 'same-origin', headers: {Accept: 'application/json'}, signal: this.request.signal});
+            if (!response.ok) throw new Error('search failed');
+            this.groups = (await response.json()).groups ?? [];
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            this.groups = [];
+        }
+        this.pending = false;
+        if (this.inputTarget.value.trim().toLowerCase() === query) this.render(query);
+    }
+
+    render(query) {
         this.resultsTarget.replaceChildren();
-        this.active = matches.length && query ? 0 : -1;
-        matches.forEach((page, index) => {
+        const total = this.pageMatches.length + this.groups.reduce((sum, group) => sum + group.items.length, 0);
+        this.active = total && query ? 0 : -1;
+        let index = 0;
+        const heading = (text) => {
+            const item = document.createElement('li');
+            item.className = 'quick-group';
+            item.setAttribute('role', 'presentation');
+            item.textContent = text;
+            this.resultsTarget.append(item);
+        };
+        const entry = (title, subtitle, href) => {
             const item = document.createElement('li');
             item.setAttribute('role', 'option');
             const link = document.createElement('a');
-            link.href = page.href;
+            link.href = href;
             link.tabIndex = -1;
             const name = document.createElement('span');
-            name.textContent = page.label;
+            name.textContent = title;
             const group = document.createElement('small');
-            group.textContent = page.group;
+            group.textContent = subtitle;
             link.append(name, group);
             item.append(link);
-            if (index === this.active) {
-                item.classList.add('is-active');
-            }
+            if (index === this.active) item.classList.add('is-active');
+            index += 1;
             this.resultsTarget.append(item);
+        };
+        const showHeadings = query && (this.groups.length > 0 || this.pending);
+        if (this.pageMatches.length && showHeadings) heading('Pages');
+        this.pageMatches.forEach((page) => entry(page.label, page.group, page.href));
+        this.groups.forEach((group) => {
+            heading(group.group);
+            group.items.forEach((item) => entry(item.title, item.subtitle, item.href));
         });
-        if (!matches.length) {
+        if (this.pending) {
+            const loading = document.createElement('li');
+            loading.className = 'quick-empty';
+            loading.textContent = 'Searching records…';
+            this.resultsTarget.append(loading);
+        } else if (!total) {
             const empty = document.createElement('li');
             empty.className = 'quick-empty';
-            empty.textContent = 'No matching pages';
+            empty.textContent = 'No matching pages or records';
             this.resultsTarget.append(empty);
         }
         this.resultsTarget.hidden = false;
     }
 
     keydown(event) {
-        const items = [...this.resultsTarget.querySelectorAll('li:not(.quick-empty)')];
+        const items = [...this.resultsTarget.querySelectorAll('li:not(.quick-empty):not(.quick-group)')];
         if (event.key === 'Escape') {
             this.close();
             this.inputTarget.blur();

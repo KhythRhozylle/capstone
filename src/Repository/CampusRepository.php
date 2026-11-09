@@ -13,4 +13,20 @@ class CampusRepository extends ServiceEntityRepository
     {
         parent::__construct($registry, Campus::class);
     }
+
+    /** @return list<Campus> */
+    public function alphabetical(): array
+    {
+        return $this->createQueryBuilder('c')->orderBy('c.name', 'ASC')->getQuery()->getResult();
+    }
+
+    public function nameTaken(string $name, ?int $exceptId = null): bool
+    {
+        $query = $this->createQueryBuilder('c')->select('COUNT(c.id)')->andWhere('LOWER(c.name) = :name')->setParameter('name', mb_strtolower($name));
+        if (null !== $exceptId) {
+            $query->andWhere('c.id != :id')->setParameter('id', $exceptId);
+        }
+
+        return (int) $query->getQuery()->getSingleScalarResult() > 0;
+    }
 }

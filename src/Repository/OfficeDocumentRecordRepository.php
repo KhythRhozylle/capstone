@@ -17,13 +17,17 @@ class OfficeDocumentRecordRepository extends ServiceEntityRepository
     }
 
     /** @return list<OfficeDocumentRecord> */
-    public function forOfficial(User $user): array
+    public function forOfficial(User $user, bool $archived = false): array
     {
         $scope = StaffScope::for($user);
         $query = $this->createQueryBuilder('r')
             ->join('r.unit', 'u')->addSelect('u')
             ->join('r.campus', 'c')->addSelect('c')
             ->orderBy('r.receivedAt', 'DESC')->addOrderBy('r.id', 'DESC');
+        $query->andWhere($archived ? 'r.archivedAt IS NOT NULL' : 'r.archivedAt IS NULL');
+        if ($archived) {
+            $query->orderBy('r.archivedAt', 'DESC');
+        }
         if ($scope->directorateCode) {
             $query->join('u.directorate', 'd')->andWhere('d.code = :directorate')->andWhere('u.code != :vpsas')
                 ->setParameter('directorate', $scope->directorateCode)->setParameter('vpsas', 'VPSAS');

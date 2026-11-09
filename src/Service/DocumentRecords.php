@@ -21,7 +21,7 @@ class DocumentRecords
             $document->setCampus($document->getStudent()->getCampus());
             $document->setReleasedAt(RequestStatus::Released === $document->getStatus() ? ($document->getReleasedAt() ?? $this->clock->now()) : null);
             if ($new) {
-                $document->setReferenceCode('DOC-'.substr($document->getVerificationToken(), 0, 24));
+                $document->setReferenceCode('DOC-'.bin2hex(random_bytes(12)));
                 $this->manager->persist($document);
                 $this->manager->flush();
                 $document->setReferenceCode($this->codes->generate('DOC', $document));

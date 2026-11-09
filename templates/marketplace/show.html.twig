@@ -1,0 +1,20 @@
+{% extends 'marketplace/base.html.twig' %}
+{% block title %}{{ product.name }} · Marketplace{% endblock %}
+{% block content %}
+<div class="page-header"><div><h1>{{ product.name }}</h1><p class="page-description"><a href="{{ path('marketplace_index') }}">Enterprise Marketplace</a> / {{ product.category.label }}</p></div><a class="btn btn-outline" href="{{ path('marketplace_index') }}">Back to marketplace</a></div>
+<div class="marketplace-product-layout">
+    <section class="panel marketplace-gallery" aria-label="Product photos" data-controller="marketplace">
+        {% if product.images|length %}
+            <div class="marketplace-main-image"><img src="{{ path('marketplace_image', {id: product.id, filename: product.images|first}) }}" alt="{{ product.name }}, photo 1" width="900" height="675" data-marketplace-target="mainImage"></div>
+            {% if product.images|length > 1 %}<div class="marketplace-thumbnails" aria-label="Choose a product photo">{% for filename in product.images %}<a href="{{ path('marketplace_image', {id: product.id, filename: filename}) }}" class="marketplace-thumbnail{{ loop.first ? ' is-selected' : '' }}" aria-label="View photo {{ loop.index }} of {{ product.name }}" data-marketplace-target="thumbnail" data-action="marketplace#selectImage" data-image-alt="{{ product.name }}, photo {{ loop.index }}"{% if loop.first %} aria-current="true"{% endif %}><img src="{{ path('marketplace_image', {id: product.id, filename: filename}) }}" alt="" width="112" height="84" loading="lazy"></a>{% endfor %}</div>{% endif %}
+        {% else %}<div class="marketplace-image-placeholder marketplace-main-placeholder">{% include 'partials/_icon.html.twig' with {name: 'marketplace'} only %}<span>No product photo</span></div>{% endif %}
+    </section>
+    <aside class="marketplace-product-info">
+        <section class="panel"><span class="badge">{{ product.category.label }}</span><p class="marketplace-detail-price">₱{{ product.price|number_format(2, '.', ',') }}</p><time class="marketplace-posted" datetime="{{ product.createdAt|date('c') }}">Posted {{ product.createdAt|date('F j, Y, g:i a', 'Asia/Manila') }}</time>
+            <div class="marketplace-detail-actions">{% if is_granted('MARKETPLACE_MANAGE', product) %}<p class="marketplace-owner-note">This is your listing.</p><div class="marketplace-owner-actions"><a class="btn" href="{{ path('marketplace_edit', {id: product.id}) }}">Edit listing</a>{% include 'marketplace/_delete.html.twig' with {product: product} only %}</div>{% else %}{% include 'marketplace/_contact.html.twig' with {product: product} only %}<p class="marketplace-contact-note">Open a private chat with the seller about this product.</p>{% endif %}</div>
+        </section>
+        <section class="panel marketplace-seller-panel"><h2>Seller</h2>{% include 'marketplace/_seller.html.twig' with {seller: product.seller, large: true} only %}{% if product.seller.campus %}<p class="marketplace-campus">{{ product.seller.campus.name }}</p>{% endif %}</section>
+    </aside>
+    <section class="panel marketplace-description"><h2>Product description</h2><div class="marketplace-description-text">{{ product.description }}</div></section>
+</div>
+{% endblock %}

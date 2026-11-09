@@ -30,11 +30,6 @@ class DocumentRequestRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    public function findOneByToken(string $token): ?DocumentRequest
-    {
-        return $this->findOneBy(['verificationToken' => $token]);
-    }
-
     /** @return list<DocumentRequest> */
     public function findForStaff(?SasUnit $unit, ?Campus $campus, ?string $directorateCode = null): array
     {
