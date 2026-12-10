@@ -11,9 +11,10 @@
     {label: 'My workspace', items: [
         {label: 'Dashboard', route: 'portal_dashboard', icon: 'dashboard', active: current_route == 'portal_dashboard'},
         {label: 'Appointments', route: 'portal_appointments', icon: 'clock', active: current_route starts with 'portal_appointment'},
-        {label: 'Document tracking and monitoring', route: 'portal_documents', icon: 'document', active: current_route starts with 'portal_document'},
+        {label: 'Document tracking', route: 'portal_documents', icon: 'document', active: current_route starts with 'portal_document'},
         {label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: current_route starts with 'documentation_'},
-        {label: 'Announcements', route: 'portal_announcements', icon: 'announcement', active: current_route == 'portal_announcements'}
+        {label: 'Announcements', route: 'portal_announcements', icon: 'announcement', active: current_route == 'portal_announcements'},
+        {label: 'Feedback', route: 'portal_feedback', icon: 'star', active: current_route starts with 'portal_feedback'}
     ]}
 ] %}
 {% set sidebar %}{% include 'partials/_sidebar.html.twig' with {label: 'Student navigation', groups: groups} only %}{% endset %}

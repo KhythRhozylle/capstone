@@ -56,7 +56,7 @@ class StaffWorkspace
         if ($code = self::directorateCode($user)) {
             return $this->units->createQueryBuilder('u')->join('u.directorate', 'd')
                 ->andWhere('d.code = :code')->andWhere('u.code != :vpsas')
-                ->setParameter('code', $code)->setParameter('vpsas', 'VPSAS')->orderBy('u.name', 'ASC')->getQuery()->getResult();
+                ->setParameter('code', $code)->setParameter('vpsas', 'VPSAS')->orderBy('u.name', \SortDirection::Ascending)->getQuery()->getResult();
         }
 
         return $user->getStaffUnit() ? [$user->getStaffUnit()] : [];

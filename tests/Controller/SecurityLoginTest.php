@@ -4,7 +4,7 @@ namespace App\Tests\Controller;
 
 use App\DataFixtures\AppFixtures;
 use App\Entity\User;
-use App\Service\OfficialStaffAccounts;
+use App\DataFixtures\SampleSasAccounts;
 use Symfony\Component\BrowserKit\Cookie;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Doctrine\ORM\EntityManagerInterface;
@@ -49,7 +49,7 @@ class SecurityLoginTest extends WebTestCase
 
     public static function officialAccounts(): iterable
     {
-        foreach (OfficialStaffAccounts::ACCOUNTS as [$email, , , $role, $compatibilityRole]) {
+        foreach (SampleSasAccounts::ACCOUNTS as [$email, , , $role, $compatibilityRole]) {
             yield $email => [$email, 'ROLE_VPSAS' === $role ? '/vpsas' : '/staff'];
         }
     }

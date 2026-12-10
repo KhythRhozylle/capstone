@@ -108,7 +108,7 @@ class AppointmentSchedulingTest extends WebTestCase
         $this->client->request('GET', '/appointment-slots', ['unit' => $this->unit->getId(), 'date' => $this->day()->format('Y-m-d')]);
         self::assertResponseIsSuccessful();
         $slots = array_column(json_decode($this->client->getResponse()->getContent(), true)['slots'], null, 'time');
-        self::assertCount(8, $slots);
+        self::assertCount(10, $slots);
         self::assertFalse($slots['10:00']['available']);
         self::assertTrue($slots['09:00']['available']);
 
@@ -148,7 +148,7 @@ class AppointmentSchedulingTest extends WebTestCase
         $this->client->request('GET', '/portal/appointments/'.$id);
         $this->client->submitForm('Reschedule', ['appointment_reschedule[scheduledAt]' => $this->slot('15:00')]);
         $this->client->followRedirect();
-        self::assertSelectorTextContains('.flash', 'already been booked');
+        self::assertSelectorTextContains('.flash-toast', 'already been booked');
 
         $this->manager->clear();
         $saved = $this->manager->find(Appointment::class, $id);
@@ -247,15 +247,25 @@ class AppointmentSchedulingTest extends WebTestCase
 
         $this->client->request('GET', '/portal/appointments/'.$done->getId());
         self::assertSelectorExists('.feedback-panel form');
-        $this->client->submitForm('Send feedback', ['feedback[rating]' => '4', 'feedback[comment]' => 'Quick and helpful.']);
+        // Every satisfaction question is rated 1 to 5; the score is their average.
+        $answers = ['courtesy' => '5', 'timeliness' => '4', 'clarity' => '4', 'competence' => '4', 'accessibility' => '3', 'overall' => '4'];
+        $values = ['feedback[comment]' => 'Quick and helpful.'];
+        foreach ($answers as $question => $rating) {
+            $values['feedback[answers]['.$question.']'] = $rating;
+        }
+        $this->client->submitForm('Send feedback', $values);
         self::assertResponseRedirects('/portal/appointments/'.$done->getId());
         $this->client->followRedirect();
         self::assertSelectorTextContains('.feedback-panel', 'Thanks for your feedback');
         self::assertSelectorTextContains('.feedback-panel', 'Quick and helpful.');
+        self::assertSelectorTextContains('.feedback-panel', '4.00/5');
 
-        $this->client->request('POST', '/portal/feedback/appointment/'.$done->getId(), ['feedback' => ['rating' => '1']]);
+        $this->client->request('POST', '/portal/feedback/appointment/'.$done->getId(), ['feedback' => ['answers' => array_fill_keys(array_keys($answers), '1')]]);
         self::assertSame(1, $this->manager->getRepository(Feedback::class)->count([]));
-        self::assertSame(4, $this->manager->getRepository(Feedback::class)->findOneBy([])->getRating());
+        $saved = $this->manager->getRepository(Feedback::class)->findOneBy([]);
+        self::assertSame(4, $saved->getRating());
+        self::assertSame(4.0, $saved->getScore());
+        self::assertSame(5, $saved->getAnswer(\App\Enum\FeedbackQuestion::Courtesy));
     }
 
     public function testOtherStudentsCannotRateSomeoneElsesAppointment(): void
@@ -276,7 +286,7 @@ class AppointmentSchedulingTest extends WebTestCase
         }
         $this->manager->flush();
 
-        $vpsas = $this->manager->getRepository(User::class)->findOneBy(['email' => 'vp.sas@norsu.edu.ph']);
+        $vpsas = $this->manager->getRepository(User::class)->findOneBy(['email' => 'vpsas@norsu.edu.ph']);
         $this->client->loginUser($vpsas);
         $this->client->request('GET', '/vpsas');
         self::assertResponseIsSuccessful();
@@ -340,6 +350,14 @@ class AppointmentSchedulingTest extends WebTestCase
 
     private function staff(): User
     {
-        return $this->manager->getRepository(User::class)->findOneBy(['email' => 'osas@norsu.edu.ph']);
+        $staff = $this->manager->getRepository(User::class)->findOneBy(['email' => 'osas@norsu.edu.ph']);
+        if (null === $staff) {
+            // The OSAS unit has no official account any more, so the tests provide their own staff member for it.
+            $staff = (new User())->setEmail('osas@norsu.edu.ph')->setFirstName('Osas')->setLastName('Staff')->setRoles(['ROLE_STAFF'])->setPassword('unused')->setCampus($this->campus)->setStaffUnit($this->unit);
+            $this->manager->persist($staff);
+            $this->manager->flush();
+        }
+
+        return $staff;
     }
 }

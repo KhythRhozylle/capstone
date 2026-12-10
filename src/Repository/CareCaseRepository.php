@@ -22,7 +22,7 @@ class CareCaseRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('c')
             ->andWhere('c.student = :student')
             ->setParameter('student', $student)
-            ->orderBy('c.createdAt', 'DESC')
+            ->orderBy('c.createdAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -30,7 +30,7 @@ class CareCaseRepository extends ServiceEntityRepository
     /** @return list<CareCase> */
     public function findForDesk(User $user): array
     {
-        $qb = $this->createQueryBuilder('c')->orderBy('c.createdAt', 'DESC');
+        $qb = $this->createQueryBuilder('c')->orderBy('c.createdAt', \SortDirection::Descending);
         $roles = $user->getRoles();
         $unrestricted = \in_array('ROLE_VPSAS', $roles, true)
             || \in_array('ROLE_DIRECTOR', $roles, true)

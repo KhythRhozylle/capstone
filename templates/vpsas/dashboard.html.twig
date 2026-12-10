@@ -3,11 +3,11 @@
 {% block content %}
 <div class="page-header"><div><h1>VPSAS executive dashboard</h1><p class="page-description">Consolidated Student Affairs &amp; Services activity across NORSU campuses.</p></div><a class="btn btn-outline btn-sm" href="{{ path('staff_dashboard') }}">Open staff workspace</a></div>
 {% set metrics = [
-    {label: 'Students', value: stats.students, icon: 'profile'},
+    {label: 'Students', value: stats.students, icon: 'profile', route: 'vpsas_students'},
     {label: 'Appointments', value: stats.appointments, icon: 'calendar'},
     {label: 'Documents', value: stats.documents, icon: 'document'}
 ] %}
-<section class="metric-grid metric-grid-3">{% for metric in metrics %}<article class="metric-card"><span class="metric-icon metric-icon-{{ loop.index0 % 4 + 1 }}">{{ include('partials/_icon.html.twig', {name: metric.icon}) }}</span><div><p class="metric-label">{{ metric.label }}</p><strong class="metric-value">{{ metric.value }}</strong><span class="metric-caption">Across all campuses</span></div></article>{% endfor %}</section>
+<section class="metric-grid metric-grid-3">{% for metric in metrics %}{% set tag = metric.route is defined ? 'a' : 'article' %}<{{ tag }} class="metric-card"{% if metric.route is defined %} href="{{ path(metric.route) }}" aria-label="{{ metric.label }}: {{ metric.value }}. View student details"{% endif %}><span class="metric-icon metric-icon-{{ loop.index0 % 4 + 1 }}">{{ include('partials/_icon.html.twig', {name: metric.icon}) }}</span><div><p class="metric-label">{{ metric.label }}</p><strong class="metric-value">{{ metric.value }}</strong><span class="metric-caption">{{ metric.route is defined ? 'View student details →' : 'Across all campuses' }}</span></div></{{ tag }}>{% endfor %}</section>
 <div class="dashboard-grid">
     <section class="panel panel-table">
         <div class="panel-header"><div><h2 class="panel-title">Campus comparison</h2><p class="panel-kicker">Service activity across the university</p></div></div>

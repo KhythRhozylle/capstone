@@ -1,6 +1,6 @@
 {% extends 'layouts/landing.html.twig' %}
 
-{% block title %}DUOL{% endblock %}
+{% block title %}DANGOP{% endblock %}
 
 {% block main %}
     {# 1. Hero / Welcome #}
@@ -9,8 +9,10 @@
             <div class="hero-emblem">
                 <img class="hero-logo" src="{{ asset('images/sas-logo.png') }}" alt="NORSU Student Affairs and Services seal" width="240" height="240" fetchpriority="high">
             </div>
-            <h1 class="hero-title">DUOL</h1>
-            <p class="hero-tagline">Integrated Student Affairs &amp; Services Management</p>
+            <h1 class="hero-title">DANGOP</h1>
+            <p class="hero-tagline"><em>"Digital Access for NORSU Guidance, Operations, and Programs"</em></p>
+            
+            <p class="hero-description"></p>
             <div class="hero-actions">
                 <a class="btn" href="#about">Find out more</a>
             </div>
@@ -31,7 +33,7 @@
                 <p class="section-lead">The Office of the Vice President for Student Affairs &amp; Services brings together the units that support NORSU students, from guidance and counselling to scholarships, student government and housing. This system gives every campus one place to ask for help and follow it through.</p>
                 <a class="btn about-us-btn" href="#campuses">Learn more</a>
                 <ul class="about-stats">
-                    <li><strong>{{ campuses|length }}</strong><span>Campuses</span></li>
+                    <li><strong>6</strong><span>Campuses</span></li>
                     <li><strong>{{ directorates|length }}</strong><span>Directorates</span></li>
                     <li><strong>15</strong><span>SAS units</span></li>
                 </ul>

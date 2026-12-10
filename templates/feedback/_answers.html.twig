@@ -1,0 +1,10 @@
+{# A sent feedback's answers. Expects: feedback. #}
+{% if feedback.hasAnswers %}
+{% set scale = constant('App\\Enum\\FeedbackQuestion::SCALE') %}
+<dl class="satisfaction-answers">
+    {% for question in enum_cases('App\\Enum\\FeedbackQuestion') %}
+        {% set answer = feedback.answer(question) %}
+        <div><dt>{{ question.short }}</dt><dd><span class="satisfaction-dots" aria-hidden="true">{% for i in 1..5 %}<i class="{{ answer and i <= answer ? 'is-on' }}"></i>{% endfor %}</span> {{ answer ? answer ~ ' – ' ~ scale[answer] : '—' }}</dd></div>
+    {% endfor %}
+</dl>
+{% endif %}

@@ -1,0 +1,17 @@
+{# Compact profile menu shared by personal and office accounts. Optional: name, photo, role, profile_path. #}
+{% set menu_name = name|default(app.user.fullName ?: app.user.email) %}
+{% set menu_photo = photo is defined ? photo : app.user.profilePhoto('account') %}
+{% set menu_role = role|default(app.user.roleLabel) %}
+<div class="account-menu">
+    <div class="account-menu-header">
+        <span class="account-menu-avatar">{% if menu_photo %}<img src="{{ asset('uploads/profile-photos/' ~ menu_photo) }}" alt="">{% else %}{% include 'partials/_profile_silhouette.html.twig' %}{% endif %}</span>
+        <span class="account-menu-identity"><strong>{{ menu_name }}</strong><small>{{ menu_role }}</small></span>
+    </div>
+    <nav class="account-menu-list" aria-label="Account">
+        <hr class="menu-divider">
+        <a href="{{ profile_path|default(path('account_profile')) }}" data-turbo-frame="office-profile-panel"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'profile'} only %}</span><span class="menu-label">Profile</span></a>
+        <a href="{{ path('app_contact') }}" data-turbo-frame="_top"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'help'} only %}</span><span class="menu-label">Help &amp; Support</span></a>
+        <hr class="menu-divider">
+        {% include 'partials/_logout_confirmation.html.twig' %}
+    </nav>
+</div>

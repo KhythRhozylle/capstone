@@ -2,9 +2,11 @@
 {% set operations = [
     {label: 'Dashboard', route: 'vpsas_dashboard', icon: 'dashboard', active: route in ['vpsas_dashboard', 'staff_dashboard']},
     {label: 'Appointments', route: 'staff_appointments', icon: 'clock', active: route starts with 'staff_appointment' or route starts with 'vpsas_availability' or route starts with 'staff_office_hours'},
-    {label: 'Document tracking and monitoring', route: 'staff_documents', icon: 'document', active: route starts with 'staff_document' or route starts with 'office_document'},
+    {label: 'Documents', icon: 'document', children: [{label: 'Monitoring', route: 'staff_documents', icon: 'archive', active: route == 'staff_documents' or route starts with 'office_document'}, {label: 'Tracking', route: 'staff_document_tracking', icon: 'request', active: route starts with 'staff_document' and route != 'staff_documents'}]},
     {label: 'Announcements', route: 'staff_announcements', icon: 'announcement', active: route starts with 'staff_announcement'},
-    {label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: route starts with 'documentation_'},
-    {label: 'Feedbacks', route: 'vpsas_feedback', icon: 'star', active: route == 'vpsas_feedback'}
+    {label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: route starts with 'documentation_'}
 ] %}
-{% include 'partials/_sidebar.html.twig' with {label: 'VPSAS navigation', groups: [{label: 'Workspace', items: operations}, {label: 'Activity logs', items: [{label: 'Activity log', route: 'vpsas_profile_activity', icon: 'clock', active: route == 'vpsas_profile_activity'}]}]} only %}
+{% set admin_group = is_granted('ROLE_ADMIN') ? [{label: 'Administration', items: [{label: 'User management', route: 'admin_users', icon: 'users', active: route starts with 'admin_user'}]}] : [] %}
+{# Feedback is the last link, right above the Community section. #}
+{% set feedback_group = [{label: 'Feedback', items: [{label: 'Feedback', route: 'vpsas_feedback', icon: 'star', active: route == 'vpsas_feedback'}]}] %}
+{% include 'partials/_sidebar.html.twig' with {label: 'VPSAS navigation', groups: [{label: 'Workspace', items: operations}, {label: 'Activity logs', items: [{label: 'Activity logs', route: 'vpsas_profile_activity', icon: 'activity', active: route == 'vpsas_profile_activity'}]}]|merge(admin_group)|merge(feedback_group)} only %}

@@ -21,8 +21,8 @@ class OfficeHourRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('h')
             ->andWhere('h.unit = :unit')
             ->setParameter('unit', $unit)
-            ->orderBy('h.dayOfWeek', 'ASC')
-            ->addOrderBy('h.opensAt', 'ASC')
+            ->orderBy('h.dayOfWeek', \SortDirection::Ascending)
+            ->addOrderBy('h.opensAt', \SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

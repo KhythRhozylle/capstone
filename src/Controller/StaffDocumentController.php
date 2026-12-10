@@ -55,7 +55,7 @@ class StaffDocumentController extends AbstractController
         $records->delete($document, $user);
         $this->addFlash('success', 'Document deleted.');
 
-        return $this->redirectToRoute('staff_documents', status: Response::HTTP_SEE_OTHER);
+        return $this->redirectToRoute('staff_document_tracking', status: Response::HTTP_SEE_OTHER);
     }
 
     private function load(DocumentRequestRepository $documents, int $id, StaffScope $scope): DocumentRequest

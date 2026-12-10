@@ -5,6 +5,10 @@
 {% if error|default(null) %}
     <div class="flash flash-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
 {% endif %}
+{# Shown when a session was ended because the account was deactivated or suspended. #}
+{% for message in app.flashes('error') %}
+    <div class="flash flash-danger" role="alert">{{ message }}</div>
+{% endfor %}
 
 <form method="post" action="{{ path('app_login') }}" class="auth-form" data-browser-session-login data-turbo="false">
     <label for="username">Email address</label>

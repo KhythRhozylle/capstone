@@ -17,12 +17,13 @@ class OfficeDocumentColumnRepository extends ServiceEntityRepository
     }
 
     /** @return list<OfficeDocumentColumn> */
-    public function forOfficial(User $user): array
+    public function forOfficial(User $user, bool $deleted = false): array
     {
         $scope = StaffScope::for($user);
         $query = $this->createQueryBuilder('r')
             ->join('r.unit', 'u')->addSelect('u')
-            ->orderBy('r.id', 'ASC');
+            ->orderBy('r.id', \SortDirection::Ascending);
+        $query->andWhere($deleted ? 'r.deletedAt IS NOT NULL' : 'r.deletedAt IS NULL');
         if ($scope->directorateCode) {
             $query->join('u.directorate', 'd')->andWhere('d.code = :directorate')->andWhere('u.code != :vpsas')
                 ->setParameter('directorate', $scope->directorateCode)->setParameter('vpsas', 'VPSAS');
@@ -36,9 +37,20 @@ class OfficeDocumentColumnRepository extends ServiceEntityRepository
         return $query->getQuery()->getResult();
     }
 
-    /** @return list<OfficeDocumentColumn> */
-    public function forUnit(\App\Entity\SasUnit $unit): array
+    /** @return list<OfficeDocumentColumn> The live custom columns of one register tab. */
+    public function forSheet(\App\Entity\OfficeDocumentSheet $sheet): array
     {
-        return $this->findBy(['unit' => $unit], ['id' => 'ASC']);
+        return $this->findBy(['sheet' => $sheet, 'deletedAt' => null], ['id' => 'ASC']);
+    }
+
+    /** Permanently drops deleted columns of this register that used this name, so the name can be reused. */
+    public function purgeDeletedNamed(\App\Entity\OfficeDocumentSheet $sheet, string $label): void
+    {
+        foreach ($this->findBy(['sheet' => $sheet, 'label' => $label]) as $old) {
+            if (null !== $old->getDeletedAt()) {
+                $this->getEntityManager()->remove($old);
+            }
+        }
+        $this->getEntityManager()->flush();
     }
 }

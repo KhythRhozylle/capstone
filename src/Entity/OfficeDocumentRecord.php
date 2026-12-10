@@ -20,6 +20,11 @@ class OfficeDocumentRecord
     #[ORM\JoinColumn(nullable: false)]
     private SasUnit $unit;
 
+    /** The register tab this record belongs to; always one of its office's sheets. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: false)]
+    private OfficeDocumentSheet $sheet;
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     #[Assert\NotNull]
@@ -84,9 +89,24 @@ class OfficeDocumentRecord
         $this->extraData = $extraData;
     }
 
-    public function __construct(SasUnit $unit)
+    public function __construct(OfficeDocumentSheet $sheet)
     {
-        $this->unit = $unit;
+        $this->sheet = $sheet;
+        $this->unit = $sheet->getUnit();
+    }
+
+    public function getSheet(): OfficeDocumentSheet
+    {
+        return $this->sheet;
+    }
+
+    /** Only within the same office, so a record can never be filed under another office's register. */
+    public function moveToSheet(OfficeDocumentSheet $sheet): void
+    {
+        if ($sheet->getUnit() !== $this->unit) {
+            throw new \LogicException('A record can only move between registers of its own office.');
+        }
+        $this->sheet = $sheet;
     }
 
     public function getId(): ?int

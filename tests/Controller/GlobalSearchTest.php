@@ -7,6 +7,7 @@ use App\Entity\Campus;
 use App\Entity\OfficeDocumentRecord;
 use App\Entity\OfficeDocumentStatus;
 use App\Entity\User;
+use App\Service\OfficeDocumentSheets;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -51,7 +52,7 @@ class GlobalSearchTest extends WebTestCase
     public function testStaffFindOfficeRecordsByTheirContents(): void
     {
         $official = $this->manager->getRepository(User::class)->findOneBy(['email' => 'studentgovernment@norsu.edu.ph']);
-        $record = new OfficeDocumentRecord($official->getStaffUnit());
+        $record = new OfficeDocumentRecord(self::getContainer()->get(OfficeDocumentSheets::class)->defaultFor($official->getStaffUnit()));
         $record->setCampus($this->manager->getRepository(Campus::class)->findOneBy([]));
         $record->setParticular('Scholarship endorsement letter');
         $record->setReceivedAt(new \DateTimeImmutable('2026-10-20'));
@@ -81,7 +82,7 @@ class GlobalSearchTest extends WebTestCase
     public function testStudentsDoNotSeeOfficeRegisters(): void
     {
         $official = $this->manager->getRepository(User::class)->findOneBy(['email' => 'studentgovernment@norsu.edu.ph']);
-        $record = new OfficeDocumentRecord($official->getStaffUnit());
+        $record = new OfficeDocumentRecord(self::getContainer()->get(OfficeDocumentSheets::class)->defaultFor($official->getStaffUnit()));
         $record->setCampus($this->manager->getRepository(Campus::class)->findOneBy([]));
         $record->setParticular('Confidential register entry');
         $record->setReceivedAt(new \DateTimeImmutable('2026-10-20'));

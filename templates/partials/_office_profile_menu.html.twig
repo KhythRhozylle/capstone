@@ -3,7 +3,7 @@
         {% if profile.photo %}<img src="{{ asset('uploads/profile-photos/' ~ profile.photo) }}" alt="">{% else %}{{ profile.initials }}{% endif %}
     </a>
     <details class="office-profile-menu" data-office-profile-menu-target="details">
-        <summary id="office-profile-name" class="user-chip-name">{{ profile.name }} <span aria-hidden="true">&#9662;</span></summary>
+        <summary id="office-profile-name" class="user-chip-name"><span class="visually-hidden">{{ profile.name }}</span><span aria-hidden="true">&#9662;</span></summary>
         <div class="office-profile-dropdown">
             <turbo-frame id="office-profile-panel" aria-live="polite">
                 {% include 'partials/_office_profile_choices.html.twig' %}

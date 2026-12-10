@@ -17,7 +17,8 @@
             <div class="marketplace-photo-grid marketplace-upload-previews" data-marketplace-target="previews" aria-live="polite"></div>
         </div>
         <p class="marketplace-form-note">Your listing will show your account name and seller profile. Buyers can contact you privately through the existing chat.</p>
-        <div class="form-actions"><button class="btn marketplace-submit" type="submit"><span class="marketplace-submit-label">{{ product.id ? 'Save changes' : 'Publish listing' }}</span><span class="marketplace-submit-pending" role="status">{{ product.id ? 'Saving…' : 'Publishing…' }}</span></button><a class="btn btn-outline" href="{{ product.id ? path('marketplace_show', {id: product.id}) : path('marketplace_index') }}">Cancel</a></div>
+        <p class="marketplace-form-note">{{ product.id ? 'Saved changes are sent to the Head of Student Enterprise Development for approval again; the listing is hidden from the marketplace until it is approved.' : 'New listings are reviewed by the Head of Student Enterprise Development and appear in the marketplace once approved.' }}</p>
+        <div class="form-actions"><button class="btn marketplace-submit" type="submit"><span class="marketplace-submit-label">{{ product.id ? 'Save and resubmit' : 'Submit for approval' }}</span><span class="marketplace-submit-pending" role="status">{{ product.id ? 'Saving…' : 'Submitting…' }}</span></button><a class="btn btn-outline" href="{{ product.id ? path('marketplace_show', {id: product.id}) : path('marketplace_index') }}">Cancel</a></div>
     {{ form_end(form) }}
 </section>
 {% endblock %}

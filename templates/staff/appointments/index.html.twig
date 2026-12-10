@@ -4,8 +4,10 @@
 {% block content %}
 <div class="people-header">
     <div><h1>Appointments</h1><p class="people-sub">{{ office_profile(app.user) ? 'People who booked an appointment with the VPSAS office.' : 'Review student bookings and keep every visit on track.' }}</p></div>
-    {% if staff_workspace(app.user) and staff_workspace(app.user).code %}<a class="btn btn-outline" href="{{ path('staff_office_hours') }}">Office hours</a><a class="btn btn-outline" href="{{ office_profile(app.user) ? path('vpsas_availability') : path('staff_availability', {code: staff_workspace(app.user).code}) }}">Set unavailable</a>{% endif %}
-    <a class="people-add" href="{{ path('staff_appointment_calendar') }}">{{ include('partials/_icon.html.twig', {name: 'calendar'}) }}View calendar</a>
+    <div class="people-actions">
+        {% if staff_workspace(app.user) and staff_workspace(app.user).code %}<a class="btn btn-outline" href="{{ path('staff_office_hours') }}">Office hours</a><a class="btn btn-outline" href="{{ office_profile(app.user) ? path('vpsas_availability') : path('staff_availability', {code: staff_workspace(app.user).code}) }}">Set unavailable</a>{% endif %}
+        <a class="people-add" href="{{ path('staff_appointment_calendar') }}">{{ include('partials/_icon.html.twig', {name: 'calendar'}) }}View calendar</a>
+    </div>
 </div>
 <section class="people-card" data-controller="paged-table" data-paged-table-per-page-value="5" aria-label="Appointment overview">
     <table class="people-table">

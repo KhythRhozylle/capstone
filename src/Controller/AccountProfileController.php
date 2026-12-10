@@ -11,6 +11,7 @@ use App\Service\OfficeProfilePhotoStorage;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,6 +46,7 @@ class AccountProfileController extends AbstractController
 
         return $this->render('account/_profile_frame.html.twig', [
             'photo_form' => $form->createView(),
+            'details_form' => $this->detailsForm($user)->createView(),
             'inline' => true,
         ], new Response(status: $form->isSubmitted() ? 422 : 200, headers: ['Cache-Control' => 'private, no-store']));
     }
@@ -52,13 +54,8 @@ class AccountProfileController extends AbstractController
     public function edit(Request $request, FormFactoryInterface $forms, EntityManagerInterface $manager, #[CurrentUser] User $user): Response
     {
         // Keep submitted values separate from the signed-in identity until validation succeeds.
-        $details = ['firstName' => $user->getFirstName(), 'lastName' => $user->getLastName()];
         $profile = $user->getStudentProfile();
-        $form = $this->createForm(ProfileType::class, $details, [
-            'profile' => $profile,
-            'action' => $this->generateUrl('account_profile_edit'),
-            'csrf_token_id' => 'account_details_'.$user->getId(),
-        ]);
+        $form = $this->detailsForm($user);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $user->setFirstName((string) $form->get('firstName')->getData());
@@ -70,18 +67,42 @@ class AccountProfileController extends AbstractController
                 $profile->setYearLevel((string) $form->get('yearLevel')->getData());
             }
             $manager->flush();
-            $photoForm = $forms->createNamed('account_photo_inline', OfficeProfilePhotoType::class, null, [
-                'action' => $this->generateUrl('account_profile'),
-                'csrf_token_id' => 'account_photo_'.$user->getId(),
-            ]);
+            $freshForm = $this->detailsForm($user);
 
             return $this->render('account/_profile_frame.html.twig', [
-                'photo_form' => $photoForm->createView(), 'inline' => true, 'saved' => true,
+                'photo_form' => $this->photoForm($forms, $user)->createView(), 'details_form' => $freshForm->createView(), 'inline' => true, 'saved' => true,
             ], new Response(headers: ['Cache-Control' => 'private, no-store']));
         }
 
-        return $this->render('account/_edit_frame.html.twig', ['form' => $form->createView()],
-            new Response(status: $form->isSubmitted() ? 422 : 200, headers: ['Cache-Control' => 'private, no-store']));
+        return $this->render('account/_profile_frame.html.twig', [
+            'photo_form' => $this->photoForm($forms, $user)->createView(), 'details_form' => $form->createView(), 'inline' => true,
+        ], new Response(status: $form->isSubmitted() ? 422 : 200, headers: ['Cache-Control' => 'private, no-store']));
     }
 
+    #[Route('/profile/menu', name: 'account_profile_menu', methods: ['GET'])]
+    public function menu(OfficeProfileContext $profiles, #[CurrentUser] User $user): Response
+    {
+        if ($profiles->supports($user)) {
+            return $this->redirectToRoute('vpsas_profile_menu');
+        }
+
+        return $this->render('account/_menu_frame.html.twig', [], new Response(headers: ['Cache-Control' => 'private, no-store']));
+    }
+
+    private function detailsForm(User $user): FormInterface
+    {
+        return $this->createForm(ProfileType::class, ['firstName' => $user->getFirstName(), 'lastName' => $user->getLastName()], [
+            'profile' => $user->getStudentProfile(),
+            'action' => $this->generateUrl('account_profile_edit'),
+            'csrf_token_id' => 'account_details_'.$user->getId(),
+        ]);
+    }
+
+    private function photoForm(FormFactoryInterface $forms, User $user): FormInterface
+    {
+        return $forms->createNamed('account_photo_inline', OfficeProfilePhotoType::class, null, [
+            'action' => $this->generateUrl('account_profile'),
+            'csrf_token_id' => 'account_photo_'.$user->getId(),
+        ]);
+    }
 }

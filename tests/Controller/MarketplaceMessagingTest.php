@@ -8,6 +8,7 @@ use App\Entity\OfficeMessage;
 use App\Entity\User;
 use App\Enum\MarketplaceCategory;
 use App\Service\ChatMessageSender;
+use App\Tests\Support\MarketplaceApprovalHelpers;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -15,6 +16,8 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 class MarketplaceMessagingTest extends WebTestCase
 {
+    use MarketplaceApprovalHelpers;
+
     private array $databaseEnvironment;
     private KernelBrowser $client;
     private EntityManagerInterface $manager;
@@ -437,6 +440,7 @@ class MarketplaceMessagingTest extends WebTestCase
         $product = (new MarketplaceProduct($seller))->setName($name)->setDescription('A product listed by a registered account.')
             ->setPrice('125.50')->setCategory(MarketplaceCategory::cases()[0]);
         $product->setImages([str_repeat('b', 32).'.png']);
+        $product->approve($this->enterpriseHead());
         $this->manager->persist($product);
         $this->manager->flush();
 

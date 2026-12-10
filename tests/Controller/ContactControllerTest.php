@@ -16,14 +16,14 @@ class ContactControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/contact');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', 'Get In Touch');
+        self::assertSelectorTextContains('h1', 'Get in touch');
         self::assertSelectorExists('.landing-nav a[href="/contact"][aria-current="page"]');
         self::assertSelectorExists('.contact-details a[href="mailto:sas@norsu.edu.ph"]');
         self::assertSelectorTextContains('.contact-details', 'Monday to Friday');
-        self::assertCount(3, $crawler->filter('.contact-list a[href^="tel:"]'));
+        self::assertCount(1, $crawler->filter('.contact-details a[href^="tel:"]'));
         self::assertSelectorExists('form.contact-card[method="post"] input[name="contact_message[_token]"]');
         self::assertSelectorExists('form.contact-card[aria-labelledby="contact-form-title"]');
-        self::assertSelectorTextContains('#contact-form-title', 'Send a message');
+        self::assertSelectorTextContains('#contact-form-title', 'Get in touch');
         self::assertSelectorExists('label[for="contact_message_name"]');
         self::assertSelectorExists('input[name="contact_message[name]"][required]');
         self::assertSelectorExists('input[name="contact_message[email]"][type="email"][required]');
@@ -59,7 +59,7 @@ class ContactControllerTest extends WebTestCase
         self::assertResponseRedirects('/contact');
         $client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.flash', 'Your message has been sent.');
+        self::assertSelectorTextContains('.flash-toast', 'Your message has been sent.');
         self::assertSelectorExists('input[name="contact_message[name]"]:not([value])');
     }
 

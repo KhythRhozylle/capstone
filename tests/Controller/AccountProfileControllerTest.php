@@ -146,16 +146,17 @@ class AccountProfileControllerTest extends WebTestCase
         self::assertSelectorNotExists('a[href="/portal/profile"]');
         self::assertSelectorExists('summary.account-profile-trigger');
         $this->client->request('GET', '/profile', [], [], ['HTTP_TURBO_FRAME' => 'office-profile-panel']);
-        self::assertSelectorExists('a.account-profile-edit[href="/profile/edit"][data-turbo-frame="office-profile-panel"]');
+        self::assertSelectorExists('a.office-profile-back[href="/profile/menu"]');
+        self::assertSelectorExists('form.office-details-form[action="/profile/edit"] input[name="profile[firstName]"]');
         self::assertStringNotContainsString('Open full profile', $this->client->getResponse()->getContent());
         $this->client->request('GET', '/profile/edit', [], [], ['HTTP_TURBO_FRAME' => 'office-profile-panel']);
-        self::assertSelectorExists('a[href="/profile"][data-turbo-frame="office-profile-panel"]');
+        self::assertSelectorExists('a.office-profile-back[href="/profile/menu"]');
         $this->client->submitForm('Save changes', ['profile[firstName]' => 'Updated', 'profile[lastName]' => 'Student', 'profile[contactNumber]' => '09999999999', 'profile[program]' => 'BSCS', 'profile[college]' => 'CCS', 'profile[yearLevel]' => '4']);
         self::assertResponseIsSuccessful();
         self::assertFalse($this->client->getResponse()->headers->has('Location'));
         self::assertSelectorTextSame('turbo-stream[target="account-profile-name"] template', 'Updated Student');
         self::assertSelectorTextContains('.account-person-name', 'Updated Student');
-        self::assertSelectorTextContains('.office-person-contact', '09999999999');
+        self::assertSame('09999999999', $this->client->getCrawler()->filter('input[name="profile[contactNumber]"]')->attr('value'));
         self::assertSelectorExists('.office-profile-picture img[src$="'.basename($photo).'"]');
     }
 
@@ -179,7 +180,9 @@ class AccountProfileControllerTest extends WebTestCase
             self::assertResponseIsSuccessful();
             self::assertSelectorTextSame('.account-person-name', 'Changed Name');
             self::assertSame('New', $other->getFirstName());
-            self::assertSame('Changed', $this->manager->find(User::class, $user->getId())->getFirstName());
+            $saved = $this->manager->find(User::class, $user->getId());
+            $this->manager->refresh($saved); // read what was stored, not a cached copy
+            self::assertSame('Changed', $saved->getFirstName());
         }
         $this->client->request('GET', '/portal/profile');
         self::assertResponseStatusCodeSame(404);
@@ -233,5 +236,23 @@ class AccountProfileControllerTest extends WebTestCase
         $path = $this->photoPath($filename);
         $this->files[] = $path;
         return $path;
+    }
+
+    public function testProfilePanelHasABackButtonAndStudentFieldsFollowTheStudentProfile(): void
+    {
+        foreach (['ROLE_STUDENT', 'ROLE_STAFF'] as $role) {
+            $user = $this->person('panel-'.strtolower($role).'@example.test', [$role]);
+            $this->client->loginUser($user);
+            $this->client->request('GET', '/profile', [], [], ['HTTP_TURBO_FRAME' => 'office-profile-panel']);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorExists('a.office-profile-back[href="/profile/menu"]');
+            self::assertSelectorTextContains('.office-person-position', $user->getRoleLabel());
+            self::assertSelectorExists('input[readonly][value="'.$user->getEmail().'"]');
+            self::assertSelectorNotExists('input[name="profile[email]"]');
+            self::assertCount(0, $this->client->getCrawler()->filter('input[name="profile[contactNumber]"]'), 'Accounts without a student profile get no student fields.');
+            $this->client->request('GET', '/profile/menu', [], [], ['HTTP_TURBO_FRAME' => 'office-profile-panel']);
+            self::assertResponseIsSuccessful();
+            self::assertSelectorExists('a[href="/profile"]');
+        }
     }
 }

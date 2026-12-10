@@ -18,19 +18,40 @@
         {{ form_end(photo_form) }}
         {% if inline|default(false) or embedded|default(false) %}<h2 id="{{ heading_id }}" class="account-person-name">{{ personal_name }}</h2>{% else %}<h1 id="{{ heading_id }}" class="account-person-name">{{ personal_name }}</h1>{% endif %}
         <p class="office-person-position">{{ app.user.roleLabel }}</p>
-        <ul class="office-person-contact">
-            <li><span class="office-contact-icon" aria-hidden="true">{% include 'partials/_icon.html.twig' with {name: 'profile'} only %}</span><span>{{ personal_name }}</span></li>
-            <li><span class="office-contact-icon" aria-hidden="true">&#9993;</span><a href="mailto:{{ app.user.email }}">{{ app.user.email }}</a></li>
-            {% if app.user.campus %}<li><span class="office-contact-icon" aria-hidden="true">{% include 'partials/_icon.html.twig' with {name: 'home'} only %}</span><span>{{ app.user.campus.name }}</span></li>{% endif %}
-            {% if office %}<li><span class="office-contact-icon" aria-hidden="true">{% include 'partials/_icon.html.twig' with {name: 'document'} only %}</span><span>{{ office.name }}</span></li>{% elseif app.user.staffUnit %}<li><span>{{ app.user.staffUnit.name }}</span></li>{% endif %}
-            {% if app.user.studentProfile %}<li><span class="office-contact-icon" aria-hidden="true">#</span><span>Student no. {{ app.user.studentProfile.studentNumber }}</span></li>{% if app.user.studentProfile.contactNumber %}<li><span class="office-contact-icon" aria-hidden="true">&#9742;</span><span>{{ app.user.studentProfile.contactNumber }}</span></li>{% endif %}{% endif %}
-        </ul>
+        {% if office %}<p class="account-person-office">{{ office.name }}</p>{% elseif app.user.staffUnit %}<p class="account-person-office">{{ app.user.staffUnit.name }}</p>{% endif %}
+        {{ form_start(details_form, {attr: {class: 'office-details-form', novalidate: 'novalidate'}}) }}
+            {{ form_errors(details_form) }}
+            <div class="office-details-field">
+                {{ form_label(details_form.firstName, 'First name') }}
+                {{ form_widget(details_form.firstName) }}
+                {{ form_errors(details_form.firstName) }}
+            </div>
+            <div class="office-details-field">
+                {{ form_label(details_form.lastName, 'Last name') }}
+                {{ form_widget(details_form.lastName) }}
+                {{ form_errors(details_form.lastName) }}
+            </div>
+            <div class="office-details-field">
+                <label for="account-email-readonly">Email</label>
+                <input id="account-email-readonly" type="email" value="{{ app.user.email }}" readonly aria-describedby="account-email-help">
+                <small id="account-email-help" class="account-field-help">Your sign-in email is managed by the SAS office.</small>
+            </div>
+            {% if details_form.contactNumber is defined %}
+                <div class="office-details-field">
+                    {{ form_label(details_form.contactNumber, 'Phone number') }}
+                    {{ form_widget(details_form.contactNumber) }}
+                    {{ form_errors(details_form.contactNumber) }}
+                </div>
+                {% for field in [details_form.program, details_form.college, details_form.yearLevel] %}
+                    <div class="office-details-field">
+                        {{ form_label(field) }}
+                        {{ form_widget(field) }}
+                        {{ form_errors(field) }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+            <button class="btn btn-primary" type="submit">Save changes</button>
+        {{ form_end(details_form) }}
         <p class="account-photo-help">JPG, PNG or WebP · Up to 2 MB</p>
-        <nav class="office-profile-choices account-profile-menu-list" aria-label="Account">
-            <hr class="menu-divider">
-            <a class="account-profile-edit" href="{{ path('account_profile_edit') }}" data-turbo-frame="office-profile-panel"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'profile'} only %}</span><span class="menu-label">Edit profile details</span></a>
-            <a href="{{ path(is_granted('ROLE_STUDENT') ? 'portal_notifications' : 'notifications_index') }}" data-turbo-frame="_top"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'bell'} only %}</span><span class="menu-label">Notifications</span></a>
-            <a href="{{ path('vpsas_chat') }}" data-turbo-frame="_top"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'chat'} only %}</span><span class="menu-label">Chat</span></a>
-        </nav>
     </section>
 </div>

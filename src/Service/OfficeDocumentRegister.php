@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Entity\OfficeDocumentRecord;
+use App\Entity\OfficeDocumentSheet;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Clock\ClockInterface;
@@ -11,21 +12,31 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 class OfficeDocumentRegister
 {
     public function __construct(
-        private readonly StaffWorkspace $workspace,
         private readonly EntityManagerInterface $manager,
         private readonly TrackingService $tracking,
         private readonly ClockInterface $clock,
         private readonly OfficeProfileContext $profiles,
+        private readonly OfficeDocumentSheets $sheets,
     ) {
     }
 
-    public function create(User $official): OfficeDocumentRecord
+    /** The office the official records documents for; officials without one cannot change the register. */
+    public function officeOf(User $official): \App\Entity\SasUnit
     {
-        $unit = $this->workspace->supports($official) ? $this->workspace->personalUnit($official) : $official->getStaffUnit();
+        return $this->sheets->ownUnit($official) ?? throw new AccessDeniedException('An assigned office is required to receive documents.');
+    }
+
+    /** A blank record for the official's office, filed under the given tab (or the office's first tab). */
+    public function create(User $official, ?OfficeDocumentSheet $sheet = null): OfficeDocumentRecord
+    {
+        $unit = $this->sheets->ownUnit($official);
         if (null === $unit) {
             throw new AccessDeniedException('An assigned office is required to receive documents.');
         }
-        $record = new OfficeDocumentRecord($unit);
+        if (null !== $sheet && $sheet->getUnit()->getId() !== $unit->getId()) {
+            throw new AccessDeniedException('Documents can only be recorded in your own office\'s registers.');
+        }
+        $record = new OfficeDocumentRecord($sheet ?? $this->sheets->defaultFor($unit));
         $record->setReceivedBy($this->profiles->actorName($official));
         // The official picks the status; a new row starts without one.
         $record->setStatus(null);

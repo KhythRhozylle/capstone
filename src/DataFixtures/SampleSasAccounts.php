@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Service;
+namespace App\DataFixtures;
 
 use App\Entity\Campus;
 use App\Entity\SasDirectorate;
@@ -9,13 +9,20 @@ use App\Entity\User;
 use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
-class OfficialStaffAccounts
+/**
+ * Sample SAS accounts for development and automated tests only (loaded with the fixtures).
+ *
+ * The application never creates or overwrites accounts from this list: real SAS staff accounts are created and
+ * managed by the VPSAS administrators in User Management. The shared VPSAS office account (Cesar, Dianne and Mark)
+ * is the administrator here, as it is in the live system.
+ */
+class SampleSasAccounts
 {
     public const PASSWORD = 'PASSWORD123!';
 
-    // Official email, first name, surname, assigned role, compatibility role, unit, previous emails.
+    // Email, first name, surname, assigned role, compatibility role, unit, previous emails.
     public const ACCOUNTS = [
-        ['vpsas@norsu.edu.ph', 'Cesar', 'Estrope', 'ROLE_VPSAS', null, null, ['vp.sas@norsu.edu.ph']],
+        ['vpsas@norsu.edu.ph', 'Cesar', 'Estrope', 'ROLE_VPSAS', 'ROLE_ADMIN', null, ['vp.sas@norsu.edu.ph']],
         ['sds@norsu.edu.ph', 'Julio E.', 'Ventolero', 'ROLE_SDS_DIRECTOR', 'ROLE_DIRECTOR', null, []],
         ['sws@norsu.edu.ph', 'Annie Rose', 'Taguba', 'ROLE_SWS_DIRECTOR', 'ROLE_DIRECTOR', 'CARE', ['director@norsu.edu.ph']],
         ['isps@norsu.edu.ph', 'Carlou G.', 'Bernaldez', 'ROLE_ISPS_DIRECTOR', 'ROLE_DIRECTOR', null, []],

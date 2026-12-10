@@ -7,6 +7,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Lock\LockFactory;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -17,6 +18,9 @@ class MarketplaceListings
         private readonly MarketplaceImageStorage $images,
         private readonly LockFactory $locks,
         private readonly ValidatorInterface $validator,
+        private readonly MarketplaceReviewers $reviewers,
+        private readonly AppNotifier $notifier,
+        private readonly UrlGeneratorInterface $urls,
     ) {
     }
 
@@ -58,6 +62,8 @@ class MarketplaceListings
             $product->setName($details->getName())->setDescription($details->getDescription())
                 ->setPrice($this->normalizePrice($details->getPrice()))->setCategory($details->getCategory())
                 ->setImages([...$kept, ...$stored]);
+            // Every new or edited listing must be (re)approved before it is public again.
+            $product->submitForReview();
             $product->touch();
             $this->manager->persist($product);
             $this->manager->flush();
@@ -67,6 +73,7 @@ class MarketplaceListings
             }
             $product->setName($previous->getName())->setDescription($previous->getDescription())
                 ->setPrice($previous->getPrice())->setCategory($previous->getCategory())->setImages($previous->getImages());
+            $product->restoreReviewFrom($previous);
             throw $error;
         } finally {
             $lock?->release();
@@ -75,6 +82,7 @@ class MarketplaceListings
         foreach ($removed as $filename) {
             $this->images->remove($filename);
         }
+        $this->notifyReviewers($actor, $product);
 
         return $product;
     }
@@ -97,6 +105,21 @@ class MarketplaceListings
         } finally {
             $lock->release();
         }
+    }
+
+    private function notifyReviewers(User $seller, MarketplaceProduct $product): void
+    {
+        // A Head who sells cannot approve their own listing, so they are not asked to.
+        $reviewers = array_filter($this->reviewers->all(), static fn (User $reviewer) => $reviewer->getId() !== $seller->getId());
+        if ([] === $reviewers) {
+            return;
+        }
+        $this->notifier->notifyMany(
+            $reviewers,
+            'Product awaiting approval: '.$product->getName(),
+            ($seller->getFullName() ?: 'A marketplace member').' submitted a product listing for review.',
+            $this->urls->generate('marketplace_review_show', ['id' => $product->getId()]),
+        );
     }
 
     private function assertAvailable(MarketplaceProduct $product): void

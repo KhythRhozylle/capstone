@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Enum\AccountStatus;
 use App\Repository\UserRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -28,6 +29,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private array $profilePhotos = [];
 
+    /** @var array<string, array{name?: string, email?: string, phone?: string}> */
+    #[ORM\Column]
+    private array $profileDetails = [];
+
     /** @var list<string> */
     #[ORM\Column]
     private array $roles = [];
@@ -49,6 +54,29 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     #[ORM\OneToOne(mappedBy: 'user', targetEntity: StudentProfile::class, cascade: ['persist', 'remove'])]
     private ?StudentProfile $studentProfile = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastLoginAt = null;
+
+    /** Inactive and suspended accounts cannot sign in; open sessions end on their next request. */
+    #[ORM\Column(length: 16, enumType: AccountStatus::class, options: ['default' => 'active'])]
+    private AccountStatus $accountStatus = AccountStatus::Active;
+
+    /** Why the account was suspended or deactivated (visible to administrators only). */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $statusReason = null;
+
+    /** Set for accounts created or reset by an administrator: the temporary password must be replaced first. */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $mustChangePassword = false;
+
+    /** Null for accounts that existed before account tracking was added. */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $createdAt = null;
+
+    /** Name of the administrator who created the account, as it was at that time. */
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $createdBy = null;
 
     /** @var Collection<int, Notification> */
     #[ORM\OneToMany(targetEntity: Notification::class, mappedBy: 'recipient')]
@@ -88,6 +116,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         } else {
             $this->profilePhotos[$profile] = $filename;
         }
+    }
+
+    /** @return array{name?: string, email?: string, phone?: string} */
+    public function getProfileDetails(string $profile): array
+    {
+        return $this->profileDetails[$profile] ?? [];
+    }
+
+    public function setProfileDetails(string $profile, string $name, string $email, string $phone): void
+    {
+        $this->profileDetails[$profile] = ['name' => $name, 'email' => $email, 'phone' => $phone];
     }
 
     public function getUserIdentifier(): string
@@ -169,6 +208,76 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    public function getLastLoginAt(): ?\DateTimeImmutable
+    {
+        return $this->lastLoginAt;
+    }
+
+    public function recordLogin(?\DateTimeImmutable $at = null): static
+    {
+        $this->lastLoginAt = $at ?? new \DateTimeImmutable();
+
+        return $this;
+    }
+
+    public function getAccountStatus(): AccountStatus
+    {
+        return $this->accountStatus;
+    }
+
+    public function setAccountStatus(AccountStatus $status, ?string $reason = null): static
+    {
+        $this->accountStatus = $status;
+        $this->statusReason = AccountStatus::Active === $status ? null : $reason;
+
+        return $this;
+    }
+
+    public function isActive(): bool
+    {
+        return AccountStatus::Active === $this->accountStatus;
+    }
+
+    public function getStatusReason(): ?string
+    {
+        return $this->statusReason;
+    }
+
+    public function mustChangePassword(): bool
+    {
+        return $this->mustChangePassword;
+    }
+
+    public function setMustChangePassword(bool $mustChange): static
+    {
+        $this->mustChangePassword = $mustChange;
+
+        return $this;
+    }
+
+    public function getCreatedAt(): ?\DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getCreatedBy(): ?string
+    {
+        return $this->createdBy;
+    }
+
+    public function markCreated(string $by, ?\DateTimeImmutable $at = null): static
+    {
+        $this->createdBy = $by;
+        $this->createdAt = $at ?? new \DateTimeImmutable();
+
+        return $this;
+    }
+
+    public function isAdmin(): bool
+    {
+        return \in_array('ROLE_ADMIN', $this->roles, true);
+    }
+
     public function getStaffUnit(): ?SasUnit
     {
         return $this->staffUnit;
@@ -211,9 +320,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /** Roles that only the SAS office assigns; they are never granted by self-registration. */
-    private const SAS_ROLES = [
+    public const SAS_ROLES = [
         'ROLE_STAFF', 'ROLE_GUIDANCE', 'ROLE_DIRECTOR', 'ROLE_VPSAS', 'ROLE_VPSAS_SECRETARIAT', 'ROLE_UNIT_HEAD',
-        'ROLE_SDS_DIRECTOR', 'ROLE_SWS_DIRECTOR', 'ROLE_ISPS_DIRECTOR', 'ROLE_PUBLICATION',
+        'ROLE_SDS_DIRECTOR', 'ROLE_SWS_DIRECTOR', 'ROLE_ISPS_DIRECTOR', 'ROLE_PUBLICATION', 'ROLE_ADMIN',
     ];
 
     /** Whether the stored roles or unit put this account under the Student Affairs and Services office. */

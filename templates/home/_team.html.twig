@@ -8,21 +8,13 @@
         <ul class="team-grid">
             {% for member in team %}
                 <li class="team-member" data-reveal style="--d: {{ loop.index0 * 0.1 }}s">
-                    <div class="team-portrait team-portrait-{{ loop.index }}" aria-hidden="true">
-                        {% if member.portrait %}
-                            <span class="team-photo">
-                                <img class="team-photo-image" src="{{ asset(member.portrait.image) }}" alt="" loading="lazy" draggable="false"
-                                     style="--portrait-width: {{ member.portrait.width }}%; --portrait-left: {{ member.portrait.left }}%; --portrait-top: {{ member.portrait.top }}%;">
-                            </span>
-                        {% else %}
-                            <span class="team-initials">{{ member.user.firstName|first }}{{ member.user.lastName|first }}</span>
-                        {% endif %}
+                    <div class="team-card">
+                        <img class="team-photo-image" src="{{ asset(member.photo) }}" alt="" loading="lazy" draggable="false">
+                        <span class="team-card-panel" aria-hidden="true"><span>SAS Team</span></span>
+                        <div class="team-card-caption">
+                            <h3>{{ member.name }}</h3>
+                        </div>
                     </div>
-                    <h3>{{ member.user.fullName }}</h3>
-                    <p class="team-title">{{ member.title }}</p>
-                    {% if member.user.staffUnit %}
-                        <p class="team-meta">{{ member.user.staffUnit.name }}</p>
-                    {% endif %}
                 </li>
             {% else %}
                 <li class="landing-empty">Team directory coming soon.</li>

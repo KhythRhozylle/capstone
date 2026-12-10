@@ -4,6 +4,7 @@
         <span class="badge marketplace-category">{{ product.category.label }}</span>
     </a>
     <div class="marketplace-card-content">
+        {% if not product.approved %}{% include 'marketplace/_status.html.twig' with {product: product} only %}{% endif %}
         <p class="marketplace-price">₱{{ product.price|number_format(2, '.', ',') }}</p>
         <h2 id="marketplace-product-name-{{ product.id }}"><a href="{{ path('marketplace_show', {id: product.id}) }}">{{ product.name }}</a></h2>
         <p class="marketplace-card-description">{{ product.description }}</p>

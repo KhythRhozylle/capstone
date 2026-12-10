@@ -26,7 +26,7 @@ class ConcernRepository extends ServiceEntityRepository
             ->leftJoin('c.referredToUnit', 'display_referredToUnit')->addSelect('display_referredToUnit')
             ->andWhere('c.student = :student')
             ->setParameter('student', $student)
-            ->orderBy('c.createdAt', 'DESC')
+            ->orderBy('c.createdAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -40,7 +40,7 @@ class ConcernRepository extends ServiceEntityRepository
             ->leftJoin('c.referredToUnit', 'display_referredToUnit')->addSelect('display_referredToUnit')
             ->leftJoin('c.student', 'display_student')->addSelect('display_student')
             ->leftJoin('display_student.studentProfile', 'display_profile')->addSelect('display_profile')
-            ->orderBy('c.createdAt', 'DESC');
+            ->orderBy('c.createdAt', \SortDirection::Descending);
         if ($unit instanceof SasUnit) {
             $qb->andWhere('c.assignedUnit = :unit OR c.referredToUnit = :unit')
                 ->setParameter('unit', $unit);

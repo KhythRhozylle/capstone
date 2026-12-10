@@ -1,0 +1,37 @@
+{% extends 'layouts/vpsas.html.twig' %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>Students</h1><p class="page-description">{{ total }} student {{ total == 1 ? 'account' : 'accounts' }} across all campuses{% if q %} matching “{{ q }}”{% endif %}. Most recent sign-in first.</p></div>
+    <a class="btn btn-outline btn-sm" href="{{ path('vpsas_dashboard') }}">Back to dashboard</a>
+</div>
+<section class="panel student-directory-search">
+    <form method="get" action="{{ path('vpsas_students') }}" role="search" class="student-directory-form">
+        <label for="student-directory-q">Search students</label>
+        <input id="student-directory-q" type="search" name="q" value="{{ q }}" maxlength="120" placeholder="Name, email or student number">
+        <button class="btn btn-sm" type="submit">Search</button>
+        {% if q %}<a href="{{ path('vpsas_students') }}">Clear</a>{% endif %}
+    </form>
+</section>
+<section class="panel panel-table">
+    <div class="table-wrap"><table class="data-table student-directory-table"><thead><tr>
+        <th scope="col">Student</th><th scope="col">Student no.</th><th scope="col">Program</th><th scope="col">Year level</th><th scope="col">Campus</th><th scope="col">Contact</th><th scope="col">Last sign-in</th>
+    </tr></thead><tbody>
+    {% for student in students %}
+        {% set profile = student.studentProfile %}
+        <tr>
+            <td><strong>{{ student.fullName }}</strong><small class="cell-secondary">{{ student.email }}</small></td>
+            <td>{{ profile.studentNumber ?: '—' }}</td>
+            <td>{{ profile.program ?: '—' }}{% if profile.college %}<small class="cell-secondary">{{ profile.college }}</small>{% endif %}</td>
+            <td>{{ profile.yearLevel ?: '—' }}</td>
+            <td>{{ student.campus ? student.campus.name : '—' }}</td>
+            <td>{{ profile.contactNumber ?: '—' }}</td>
+            <td>{% if student.lastLoginAt %}{{ student.lastLoginAt|date('M j, Y', 'Asia/Manila') }}<small class="cell-secondary">{{ student.lastLoginAt|date('g:i A', 'Asia/Manila') }}</small>{% else %}<span class="cell-secondary">Not yet recorded</span>{% endif %}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="7" class="empty-state">{{ q ? 'No students match your search.' : 'No student accounts yet.' }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+{% if totalPages > 1 %}<nav class="student-directory-pages" aria-label="Student pages">{% if page > 1 %}<a class="btn btn-outline btn-sm" href="{{ path('vpsas_students', {q: q, page: page - 1}) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ totalPages }}</span>{% if page < totalPages %}<a class="btn btn-outline btn-sm" href="{{ path('vpsas_students', {q: q, page: page + 1}) }}">Next</a>{% endif %}</nav>{% endif %}
+{% endblock %}

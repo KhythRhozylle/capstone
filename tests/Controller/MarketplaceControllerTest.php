@@ -6,6 +6,7 @@ use App\Entity\MarketplaceProduct;
 use App\Entity\User;
 use App\Enum\MarketplaceCategory;
 use App\Service\MarketplaceImageStorage;
+use App\Tests\Support\MarketplaceApprovalHelpers;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,6 +16,8 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 class MarketplaceControllerTest extends WebTestCase
 {
+    use MarketplaceApprovalHelpers;
+
     private array $databaseEnvironment;
     private KernelBrowser $client;
     private EntityManagerInterface $manager;
@@ -105,7 +108,7 @@ class MarketplaceControllerTest extends WebTestCase
     {
         $seller = $this->person('seller@example.test', ['ROLE_STUDENT']);
         $this->client->loginUser($seller);
-        $product = $this->publish('Protected listing');
+        $product = $this->approveListing($this->publish('Protected listing'));
         $id = $product->getId();
         foreach (['ROLE_USER', 'ROLE_STUDENT', 'ROLE_STAFF', 'ROLE_VPSAS', 'ROLE_ADMIN'] as $index => $role) {
             $buyer = $this->person('buyer'.$index.'@example.test', [$role]);
@@ -243,6 +246,9 @@ class MarketplaceControllerTest extends WebTestCase
 
         $this->client->loginUser($this->person('buyer@example.test'));
         $this->client->request('GET', $imageUrl);
+        self::assertResponseStatusCodeSame(404, 'Photos of a listing awaiting approval stay private to its seller and reviewer.');
+        $this->approveListing($product);
+        $this->client->request('GET', $imageUrl);
         self::assertResponseIsSuccessful();
         $this->client->request('GET', str_replace($product->getImages()[0], str_repeat('f', 32).'.png', $imageUrl));
         self::assertResponseStatusCodeSame(404);
@@ -256,6 +262,7 @@ class MarketplaceControllerTest extends WebTestCase
         $owner = $this->person('seller@example.test');
         $this->client->loginUser($owner);
         $product = $this->publish('Session-protected photo');
+        $this->approveListing($product);
         $this->client->followRedirect();
         $imageUrl = $this->client->getCrawler()->filter('.marketplace-main-image img')->attr('src');
         $this->client->loginUser($owner, tokenAttributes: ['_browser_session' => str_repeat('c', 64)]);
@@ -340,6 +347,7 @@ class MarketplaceControllerTest extends WebTestCase
             ->setPrice($price)->setCategory($category ?? MarketplaceCategory::cases()[0]);
         $product->setImages([bin2hex(random_bytes(16)).'.png']);
         (new \ReflectionProperty(MarketplaceProduct::class, 'createdAt'))->setValue($product, new \DateTimeImmutable($date));
+        $product->approve($this->enterpriseHead());
         $this->manager->persist($product);
         $this->manager->flush();
 

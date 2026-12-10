@@ -22,7 +22,7 @@ class StatusHistoryRepository extends ServiceEntityRepository
             ->andWhere('h.entityId = :id')
             ->setParameter('type', $entityType)
             ->setParameter('id', $entityId)
-            ->orderBy('h.createdAt', 'ASC')
+            ->orderBy('h.createdAt', \SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

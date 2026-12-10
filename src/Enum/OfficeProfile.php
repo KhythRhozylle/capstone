@@ -17,6 +17,16 @@ enum OfficeProfile: string
         };
     }
 
+    /** Used to greet whoever is using the shared office account. */
+    public function firstName(): string
+    {
+        return match ($this) {
+            self::Cesar => 'Cesar',
+            self::Dianne => 'Dianne',
+            self::Mark => 'Mark',
+        };
+    }
+
     public function displayName(): string
     {
         return match ($this) {

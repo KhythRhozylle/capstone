@@ -46,7 +46,7 @@ class AppointmentType extends AbstractType
                 'query_builder' => static function (SasUnitRepository $repo) use ($options) {
                     $query = $repo->createQueryBuilder('u')
                         ->andWhere('u.handlesAppointments = true')
-                        ->orderBy('u.name', 'ASC');
+                        ->orderBy('u.name', \SortDirection::Ascending);
                     if ($options['locked_unit'] instanceof SasUnit) {
                         $query->andWhere('u = :locked')->setParameter('locked', $options['locked_unit']);
                     }

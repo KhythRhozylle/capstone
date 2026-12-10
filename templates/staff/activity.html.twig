@@ -1,3 +1,5 @@
 {% extends 'layouts/staff.html.twig' %}
-{% block title %}Activity log{% endblock %}
-{% block content %}<h1>Activity log</h1><p>Activity for your account. Times are shown in Philippine time.</p>{% include 'vpsas/_profile_activity_table.html.twig' %}{% endblock %}
+{% block title %}Activity logs{% endblock %}
+{% block content %}
+{% include 'activity/_page.html.twig' with {route: 'staff_activity', activities: activities, page: page, pages: pages} only %}
+{% endblock %}

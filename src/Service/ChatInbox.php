@@ -36,8 +36,8 @@ class ChatInbox
             $builder->andWhere("LOWER(CONCAT(CONCAT(u.firstName, ' '), u.lastName)) LIKE :term ESCAPE '!' OR LOWER(u.email) LIKE :term ESCAPE '!'")
                 ->setParameter('term', $term);
         }
-        $people = $builder->orderBy('u.firstName', 'ASC')->addOrderBy('u.lastName', 'ASC')
-            ->addOrderBy('u.id', 'ASC')->setMaxResults(50)->getQuery()->getResult();
+        $people = $builder->orderBy('u.firstName', \SortDirection::Ascending)->addOrderBy('u.lastName', \SortDirection::Ascending)
+            ->addOrderBy('u.id', \SortDirection::Ascending)->setMaxResults(50)->getQuery()->getResult();
 
         return $this->withUnreadCounts($user, array_map(static fn (User $person) => ['person' => $person, 'last' => null], $people));
     }

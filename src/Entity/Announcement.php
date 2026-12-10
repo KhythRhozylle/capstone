@@ -38,6 +38,37 @@ class Announcement
     #[ORM\Column]
     private \DateTimeImmutable $publishedAt;
 
+    /** On the shared VPSAS account: which profile (Cesar, Dianne or Mark) posted it, so only that person manages it. */
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $authorProfile = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $updatedAt = null;
+
+    public function getAuthorProfile(): ?string
+    {
+        return $this->authorProfile;
+    }
+
+    public function setAuthorProfile(?string $authorProfile): static
+    {
+        $this->authorProfile = $authorProfile;
+
+        return $this;
+    }
+
+    public function getUpdatedAt(): ?\DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    public function markUpdated(?\DateTimeImmutable $at = null): static
+    {
+        $this->updatedAt = $at ?? new \DateTimeImmutable();
+
+        return $this;
+    }
+
     public function __construct()
     {
         $this->publishedAt = new \DateTimeImmutable();

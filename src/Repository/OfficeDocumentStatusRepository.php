@@ -17,7 +17,7 @@ class OfficeDocumentStatusRepository extends ServiceEntityRepository
     /** @return list<OfficeDocumentStatus> */
     public function ordered(): array
     {
-        return $this->createQueryBuilder('s')->orderBy('s.id', 'ASC')->getQuery()->getResult();
+        return $this->createQueryBuilder('s')->orderBy('s.id', \SortDirection::Ascending)->getQuery()->getResult();
     }
 
     public function labelTaken(string $label, ?int $exceptId = null): bool

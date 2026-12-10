@@ -1,0 +1,33 @@
+{% extends 'layouts/staff.html.twig' %}
+{% block title %}Product approvals{% endblock %}
+{% block body_class %}{{ parent() }} marketplace-page{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>Product approvals</h1><p class="page-description">Review products submitted to the Enterprise Marketplace. Only approved products are visible to buyers.</p></div>
+    <a class="btn btn-outline" href="{{ path('marketplace_index') }}">Open marketplace</a>
+</div>
+<nav class="marketplace-review-tabs" aria-label="Filter submissions by status">
+    {% for option in statuses %}
+        <a class="btn btn-outline btn-sm" href="{{ path('marketplace_review_index', {status: option.value}) }}"{% if option == status %} aria-current="page"{% endif %}>{{ option.label }} <span class="marketplace-review-count">({{ counts[option.value] }})</span></a>
+    {% endfor %}
+</nav>
+<section class="panel panel-table">
+    <div class="panel-header"><div><h2 class="panel-title">{{ status.label }} products</h2><p class="panel-kicker">{{ status.value == 'pending' ? 'Oldest submissions first' : 'Most recent decisions first' }}</p></div></div>
+    <div class="table-wrap"><table class="data-table marketplace-review-table"><thead><tr><th scope="col">Photo</th><th scope="col">Product</th><th scope="col">Seller</th><th scope="col">{{ status.value == 'pending' ? 'Submitted' : 'Reviewed' }}</th><th scope="col">Status</th><th scope="col"></th></tr></thead><tbody>
+    {% for product in products %}
+        {% set when = status.value == 'pending' ? product.updatedAt : product.reviewedAt %}
+        <tr>
+            <td><span class="marketplace-review-thumb">{% if product.images|length %}<img src="{{ path('marketplace_image', {id: product.id, filename: product.images|first}) }}" alt="" width="64" height="48" loading="lazy">{% endif %}</span></td>
+            <td><strong>{{ product.name }}</strong><small class="cell-secondary">₱{{ product.price|number_format(2, '.', ',') }} &middot; {{ product.category.label }}</small></td>
+            <td>{{ product.seller.fullName ?: 'Marketplace member' }}<small class="cell-secondary">{{ product.seller.email }}</small></td>
+            <td>{% if when %}{{ when|date('M j, Y', 'Asia/Manila') }}<small class="cell-secondary">{{ when|date('g:i A', 'Asia/Manila') }}</small>{% else %}&mdash;{% endif %}</td>
+            <td>{% include 'marketplace/_status.html.twig' with {product: product} only %}</td>
+            <td><a class="table-link" href="{{ path('marketplace_review_show', {id: product.id}) }}">{{ product.pending ? 'Review' : 'View' }}</a></td>
+        </tr>
+    {% else %}
+        <tr><td colspan="6" class="empty-state">{{ status.value == 'pending' ? 'No products are waiting for approval.' : 'No ' ~ status.label|lower ~ ' products yet.' }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+</section>
+{% if totalPages > 1 %}<nav class="marketplace-pagination" aria-label="Submission pages">{% if page > 1 %}<a class="btn btn-outline" href="{{ path('marketplace_review_index', {status: status.value, page: page - 1}) }}">Previous</a>{% endif %}<span>Page {{ page }} of {{ totalPages }}</span>{% if page < totalPages %}<a class="btn btn-outline" href="{{ path('marketplace_review_index', {status: status.value, page: page + 1}) }}">Next</a>{% endif %}</nav>{% endif %}
+{% endblock %}

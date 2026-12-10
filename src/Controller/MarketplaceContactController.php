@@ -20,6 +20,9 @@ class MarketplaceContactController extends AbstractController
         if (!$this->isCsrfTokenValid('marketplace-contact-'.$product->getId(), $request->getPayload()->getString('_token'))) {
             throw $this->createAccessDeniedException('Invalid contact request.');
         }
+        if (!$product->isApproved()) {
+            throw $this->createNotFoundException('Product not found.');
+        }
         if ($product->getSeller()->getId() === $user->getId()) {
             throw $this->createAccessDeniedException('You cannot contact yourself about your own listing.');
         }

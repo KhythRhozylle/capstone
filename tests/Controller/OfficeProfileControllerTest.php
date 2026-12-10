@@ -59,8 +59,8 @@ class OfficeProfileControllerTest extends WebTestCase
     {
         $this->client->request('GET', '/vpsas');
         self::assertResponseIsSuccessful();
-        self::assertSelectorExists('button[aria-label="Sign out"][data-action="logout-confirmation#open"]');
-        self::assertSelectorNotExists('a[aria-label="Sign out"]');
+        self::assertSelectorExists('.account-menu button[data-action="logout-confirmation#open"]');
+        self::assertSelectorNotExists('.topnav > button[aria-label="Sign out"]');
         self::assertSelectorTextContains('dialog h2', 'Are you sure you want to log out?');
         self::assertSelectorTextContains('dialog a[href="/logout"]', 'Yes');
         self::assertSelectorTextContains('dialog button[data-action="logout-confirmation#close"]', 'No');
@@ -73,9 +73,10 @@ class OfficeProfileControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('a.office-avatar-link[href="/vpsas/profile"]');
         self::assertSelectorTextContains('summary.user-chip-name', 'Cesar Estrope');
-        self::assertSelectorTextContains('.office-profile-dropdown', 'Dianne Futalan');
-        self::assertSelectorTextContains('.office-profile-dropdown', 'Mark Raymond P. Baldado');
-        $this->client->submitForm('Dianne Futalan');
+        self::assertSelectorTextContains('.office-profile-dropdown .account-menu', 'Vice President');
+        self::assertSelectorTextNotContains('.office-profile-dropdown', 'Dianne Futalan');
+        $this->client->request('GET', '/vpsas/profile');
+        $this->client->submitForm('Dianne Gutual-Futalan');
         self::assertResponseRedirects('/vpsas/profile', 303);
         $this->client->followRedirect();
         self::assertSelectorTextContains('h1', 'Dianne Gutual-Futalan');
@@ -167,6 +168,29 @@ class OfficeProfileControllerTest extends WebTestCase
         self::assertNull($this->user()->getProfilePhoto('dianne'));
     }
 
+    public function testProfileDetailsAreEditablePerProfileAndValidated(): void
+    {
+        $this->client->request('GET', '/vpsas/profile');
+        self::assertSelectorNotExists('.office-social-icon');
+        self::assertSelectorTextNotContains('body', 'Student Affairs and Services NORSU MAIN');
+        self::assertSelectorTextContains('h1', 'Dr. Cesar P. Estrope');
+        $this->client->submitForm('Save changes', ['office_profile_details[name]' => 'Dr. Cesar Estrope Jr.', 'office_profile_details[email]' => 'cesar.contact@norsu.edu.ph', 'office_profile_details[phone]' => '0917 123 4567']);
+        self::assertResponseRedirects('/vpsas/profile', 303);
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('h1', 'Dr. Cesar Estrope Jr.');
+        self::assertSame('cesar.contact@norsu.edu.ph', $this->client->getCrawler()->filter('input[name="office_profile_details[email]"]')->attr('value'));
+        $this->manager->clear();
+        self::assertSame('vpsas@norsu.edu.ph', $this->user()->getEmail(), 'The sign-in email must not change.');
+        self::assertSame('0917 123 4567', $this->user()->getProfileDetails('cesar')['phone']);
+        self::assertSame([], $this->user()->getProfileDetails('dianne'));
+
+        $this->client->submitForm('Save changes', ['office_profile_details[name]' => '', 'office_profile_details[email]' => 'not-an-email', 'office_profile_details[phone]' => 'abc']);
+        self::assertResponseStatusCodeSame(422);
+        self::assertSelectorExists('.office-details-field ul');
+        $this->manager->clear();
+        self::assertSame('Dr. Cesar Estrope Jr.', $this->user()->getProfileDetails('cesar')['name']);
+    }
+
     public function testProfileSwitchRequiresCsrfAndKnownChoice(): void
     {
         $this->client->request('POST', '/vpsas/profile/switch', ['office_profile_switch' => ['profile' => 'mark', '_token' => 'invalid']]);
@@ -213,7 +237,8 @@ class OfficeProfileControllerTest extends WebTestCase
         self::assertSelectorExists('turbo-frame#office-profile-panel table');
         self::assertSelectorNotExists('.app-shell');
         $this->client->request('GET', '/vpsas/profile/menu');
-        self::assertSelectorTextContains('turbo-frame#office-profile-panel', 'Who is using this account?');
+        self::assertSelectorTextContains('turbo-frame#office-profile-panel .account-menu', 'Log Out');
+        self::assertSelectorTextNotContains('turbo-frame#office-profile-panel', 'Who is using this account?');
         self::assertSelectorNotExists('.office-person-card');
     }
 
@@ -267,7 +292,7 @@ class OfficeProfileControllerTest extends WebTestCase
     private function switchTo(string $name): void
     {
         $this->client->request('GET', '/vpsas/profile');
-        $this->client->submitForm($name);
+        $this->client->submitForm(['Dianne Futalan' => 'Dianne Gutual-Futalan'][$name] ?? $name);
         self::assertResponseStatusCodeSame(303);
         $this->client->followRedirect();
     }

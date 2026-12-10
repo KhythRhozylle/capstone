@@ -25,7 +25,7 @@ class DocumentRequestRepository extends ServiceEntityRepository
             ->leftJoin('d.unit', 'display_unit')->addSelect('display_unit')
             ->andWhere('d.student = :student')
             ->setParameter('student', $student)
-            ->orderBy('d.createdAt', 'DESC')
+            ->orderBy('d.createdAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -38,7 +38,7 @@ class DocumentRequestRepository extends ServiceEntityRepository
             ->leftJoin('d.unit', 'display_unit')->addSelect('display_unit')
             ->leftJoin('d.student', 'display_student')->addSelect('display_student')
             ->leftJoin('display_student.studentProfile', 'display_profile')->addSelect('display_profile')
-            ->orderBy('d.createdAt', 'DESC');
+            ->orderBy('d.createdAt', \SortDirection::Descending);
         if ($unit instanceof SasUnit) {
             $qb->andWhere('d.unit = :unit')->setParameter('unit', $unit);
         }

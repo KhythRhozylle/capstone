@@ -24,7 +24,7 @@ class CareFollowUpRepository extends ServiceEntityRepository
             ->andWhere('f.completedAt IS NULL')
             ->andWhere('f.dueAt < :now')
             ->setParameter('now', new \DateTimeImmutable())
-            ->orderBy('f.dueAt', 'ASC');
+            ->orderBy('f.dueAt', \SortDirection::Ascending);
 
         $roles = $user->getRoles();
         $unrestricted = \in_array('ROLE_VPSAS', $roles, true)

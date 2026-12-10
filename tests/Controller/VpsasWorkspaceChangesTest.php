@@ -126,11 +126,12 @@ class VpsasWorkspaceChangesTest extends WebTestCase
             self::assertResponseIsSuccessful();
             $nav = $this->client->getCrawler()->filter('.side-nav');
             self::assertSame(['Community'], $nav->filter('.side-nav-heading')->each(static fn ($heading): string => $heading->text()), $path);
-            self::assertCount(0, $nav->filter('.side-nav-group'), $path);
+            self::assertCount(1, $nav->filter('.side-nav-group'), $path);
+            self::assertCount(2, $nav->filter('.side-nav-group a.side-nav-child'), $path);
             self::assertCount(1, $nav->filter('.sidebar-community-heading + a.side-nav-link.marketplace-link[href="/marketplace"] svg.nav-icon'), $path);
             self::assertCount(0, $nav->filter('.marketplace-link.is-active, .marketplace-link[aria-current]'), $path);
             self::assertCount(1, $nav->filter('a.side-nav-link[href="/vpsas/profile/activity"]'), $path);
-            foreach (['Appointments', 'Document tracking and monitoring', 'Announcements', 'Documentation guide', 'Feedbacks', 'Activity log'] as $label) {
+            foreach (['Appointments', 'Documents', 'Monitoring', 'Tracking', 'Announcements', 'Documentation guide', 'Feedback', 'Activity log'] as $label) {
                 self::assertStringContainsString($label, $nav->text(), $path);
             }
             foreach (['Service requests', 'Concerns', 'CARE counseling', 'Walk-in queue', 'Office hours', 'Calendar', 'VPSAS dashboard', 'CARE desk', 'Specialist desks'] as $label) {
@@ -289,7 +290,7 @@ class VpsasWorkspaceChangesTest extends WebTestCase
         $student = $this->person('chat-student@example.test', ['ROLE_STUDENT']);
         $other = $this->person('other-chat-student@example.test', ['ROLE_STUDENT']);
         $this->client->request('GET', '/vpsas/profile');
-        $this->client->submitForm('Dianne Futalan');
+        $this->client->submitForm('Dianne Gutual-Futalan');
         $this->client->request('GET', '/messages/'.$student->getId());
         $this->client->submitForm('Send', ['office_message[body]' => 'Hello from Dianne']);
         self::assertResponseRedirects('/messages/'.$student->getId(), 303);
@@ -708,15 +709,18 @@ class VpsasWorkspaceChangesTest extends WebTestCase
     {
         $this->client->request('GET', '/staff/documents');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('h1', 'Document tracking and monitoring');
-        self::assertSelectorTextContains('.side-nav', 'Document tracking and monitoring');
+        self::assertSelectorTextSame('h1', 'Document monitoring');
+        self::assertSelectorTextContains('.side-nav', 'Documents');
         self::assertSelectorTextNotContains('.side-nav', 'Concerns');
+        $this->client->request('GET', '/staff/document-tracking');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextSame('h1', 'Document tracking');
         $this->client->request('GET', '/staff/concerns');
         self::assertResponseRedirects('/', 303);
         $this->client->loginUser($this->person('wording-student@example.test', ['ROLE_STUDENT']));
         $this->client->request('GET', '/portal/documents');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('h1', 'Document tracking and monitoring');
+        self::assertSelectorTextSame('h1', 'Document tracking');
         self::assertSelectorTextNotContains('.side-nav', 'Concerns');
         foreach (['/portal/concerns', '/portal/concerns/new'] as $path) {
             $this->client->request('GET', $path);

@@ -49,6 +49,7 @@ class MarketplaceController extends AbstractController
     }
 
     #[Route('/marketplace/{id}', name: 'marketplace_show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    #[IsGranted('MARKETPLACE_VIEW', subject: 'product', message: 'Product not found.', statusCode: 404)]
     public function show(MarketplaceProduct $product): Response
     {
         return $this->render('marketplace/show.html.twig', ['product' => $product], $this->privateResponse());
@@ -82,12 +83,16 @@ class MarketplaceController extends AbstractController
     }
 
     #[Route('/marketplace/sellers/{id}', name: 'marketplace_seller', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function seller(User $seller, MarketplaceProductRepository $products): Response
+    public function seller(User $seller, MarketplaceProductRepository $products, #[CurrentUser] User $user): Response
     {
-        return $this->render('marketplace/seller.html.twig', ['seller' => $seller, 'products' => $products->findBySeller($seller)], $this->privateResponse());
+        // Sellers also see their pending and rejected listings, with their approval status.
+        $own = $seller->getId() === $user->getId();
+
+        return $this->render('marketplace/seller.html.twig', ['seller' => $seller, 'products' => $products->findBySeller($seller, $own)], $this->privateResponse());
     }
 
     #[Route('/marketplace/{id}/images/{filename}', name: 'marketplace_image', requirements: ['id' => '\d+', 'filename' => '[a-f0-9]{32}\.(?:jpg|png|webp)'], methods: ['GET'])]
+    #[IsGranted('MARKETPLACE_VIEW', subject: 'product', message: 'Product photo not found.', statusCode: 404)]
     public function image(MarketplaceProduct $product, string $filename, MarketplaceImageStorage $images): BinaryFileResponse
     {
         if (!in_array($filename, $product->getImages(), true) || !is_file($images->path($filename))) {
@@ -116,7 +121,9 @@ class MarketplaceController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->listings->save($user, $product, $details, $form->get('images')->getData() ?? [], $form->has('removeImages') ? $form->get('removeImages')->getData() : []);
-                $this->addFlash('success', $new ? 'Your product listing has been published.' : 'Your product listing has been updated.');
+                $this->addFlash('success', $new
+                    ? 'Your product listing was submitted for approval. It will appear in the marketplace once the Head of Student Enterprise Development approves it.'
+                    : 'Your product listing was updated and sent for approval again. It is hidden from the marketplace until it is approved.');
 
                 return $this->redirectToRoute('marketplace_show', ['id' => $product->getId()], Response::HTTP_SEE_OTHER);
             } catch (FileException|\InvalidArgumentException $error) {

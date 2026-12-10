@@ -1,0 +1,22 @@
+{# The satisfaction questions as a rating grid. Expects: answers (the SatisfactionAnswersType form view). #}
+<fieldset class="satisfaction-survey">
+    <legend>Rate each statement from 1 (lowest) to 5 (highest)</legend>
+    <p class="satisfaction-legend" aria-hidden="true">{% for value, meaning in {1: 'Very poor', 2: 'Poor', 3: 'Moderate', 4: 'Good', 5: 'Excellent'} %}<span><b>{{ value }}</b> {{ meaning }}</span>{% endfor %}</p>
+    <ol class="satisfaction-questions">
+        {% for question in answers %}
+            <li class="satisfaction-question{{ question.vars.errors|length ? ' has-error' }}">
+                <span class="satisfaction-text" id="{{ question.vars.id }}_label">{{ question.vars.label }}</span>
+                <div class="satisfaction-options" role="radiogroup" aria-labelledby="{{ question.vars.id }}_label">
+                    {% for choice in question %}
+                        <label class="satisfaction-option" title="{{ choice.vars.label }}">
+                            {{ form_widget(choice) }}
+                            <span class="satisfaction-number">{{ choice.vars.value }}</span>
+                            <span class="satisfaction-word">{{ choice.vars.label|split(' – ')|last }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+                {{ form_errors(question) }}
+            </li>
+        {% endfor %}
+    </ol>
+</fieldset>

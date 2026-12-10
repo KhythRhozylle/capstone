@@ -26,7 +26,7 @@ class AppointmentRepository extends ServiceEntityRepository
             ->leftJoin('a.unit', 'display_unit')->addSelect('display_unit')
             ->andWhere('a.student = :student')
             ->setParameter('student', $student)
-            ->orderBy('a.scheduledAt', 'DESC')
+            ->orderBy('a.scheduledAt', \SortDirection::Descending)
             ->getQuery()
             ->getResult();
     }
@@ -39,7 +39,7 @@ class AppointmentRepository extends ServiceEntityRepository
             ->leftJoin('a.unit', 'display_unit')->addSelect('display_unit')
             ->leftJoin('a.student', 'display_student')->addSelect('display_student')
             ->leftJoin('display_student.studentProfile', 'display_profile')->addSelect('display_profile')
-            ->orderBy('a.scheduledAt', 'DESC');
+            ->orderBy('a.scheduledAt', \SortDirection::Descending);
         if ($unit instanceof SasUnit) {
             $qb->andWhere('a.unit = :unit')->setParameter('unit', $unit);
         }
@@ -68,7 +68,7 @@ class AppointmentRepository extends ServiceEntityRepository
             ->andWhere('a.scheduledAt < :to')
             ->setParameter('from', $from)
             ->setParameter('to', $to)
-            ->orderBy('a.scheduledAt', 'ASC');
+            ->orderBy('a.scheduledAt', \SortDirection::Ascending);
         if ($unit instanceof SasUnit) {
             $qb->andWhere('a.unit = :unit')->setParameter('unit', $unit);
         }

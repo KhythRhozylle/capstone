@@ -21,7 +21,30 @@ class OfficeProfileExtension
         }
         $profile = $this->profiles->current($user);
 
-        return ['key' => $profile->value, 'name' => $profile->label(), 'title' => $profile->title(), 'initials' => $profile->initials(), 'photo' => $user->getProfilePhoto($profile->value)];
+        return ['key' => $profile->value, 'name' => $profile->label(), 'title' => $profile->title(), 'initials' => $profile->initials(), 'photo' => $user->getProfilePhoto($profile->value), 'details' => self::details($user, $profile)];
+    }
+
+    /** First name of whoever is signed in: the active office profile on the shared VPSAS account, else the user's own. */
+    #[AsTwigFunction('greeting_name')]
+    public function greetingName(?User $user): string
+    {
+        if (null === $user) {
+            return '';
+        }
+        if ($this->profiles->supports($user)) {
+            return $this->profiles->current($user)->firstName();
+        }
+        $first = trim($user->getFirstName());
+
+        return '' !== $first ? $first : $user->getFullName();
+    }
+
+    /** @return array{name: string, email: string, phone: string} */
+    public static function details(User $user, OfficeProfile $profile): array
+    {
+        $saved = $user->getProfileDetails($profile->value);
+
+        return ['name' => $saved['name'] ?? $profile->displayName(), 'email' => $saved['email'] ?? $user->getEmail(), 'phone' => $saved['phone'] ?? '1190'];
     }
 
     #[AsTwigFunction('office_profile_choices')]

@@ -11,7 +11,7 @@
     {label: 'Dashboard', route: 'staff_dashboard', icon: 'dashboard', active: current_route == 'staff_dashboard'},
     {label: 'Appointments', route: 'staff_appointments', icon: 'clock', active: (current_route starts with 'staff_appointment') and current_route != 'staff_appointment_calendar'},
     {label: 'Calendar', route: 'staff_appointment_calendar', icon: 'calendar', active: current_route == 'staff_appointment_calendar'},
-    {label: 'Document tracking and monitoring', route: 'staff_documents', icon: 'document', active: current_route starts with 'staff_document' or current_route starts with 'office_document'},
+    {label: 'Documents', icon: 'document', children: [{label: 'Monitoring', route: 'staff_documents', icon: 'archive', active: current_route == 'staff_documents' or current_route starts with 'office_document'}, {label: 'Tracking', route: 'staff_document_tracking', icon: 'request', active: current_route starts with 'staff_document' and current_route != 'staff_documents'}]},
     {label: 'Office hours', route: 'staff_office_hours', icon: 'clock', active: current_route starts with 'staff_office_hours'},
     {label: 'Announcements', route: 'staff_announcements', icon: 'announcement', active: current_route starts with 'staff_announcement'}
 ] %}
@@ -24,4 +24,5 @@
 {% endif %}
 {% set groups = [{label: 'Workspace', items: operations}] %}
 {% if desks|length %}{% set groups = groups|merge([{label: 'Specialist desks', items: desks}]) %}{% endif %}
+{% if is_granted('ROLE_ADMIN') %}{% set groups = groups|merge([{label: 'Administration', items: [{label: 'User management', route: 'admin_users', icon: 'users', active: current_route starts with 'admin_user'}]}]) %}{% endif %}
 {% set sidebar %}{% include 'partials/_sidebar.html.twig' with {label: 'Staff navigation', groups: groups} only %}{% endset %}

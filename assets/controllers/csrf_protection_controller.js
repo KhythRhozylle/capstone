@@ -77,5 +77,5 @@ export function removeCsrfToken (formElement) {
     }
 }
 
-/* stimulusFetch: 'lazy' */
+// Imported eagerly from app.js so the submit listener exists before any form can be submitted.
 export default 'csrf-protection-controller';

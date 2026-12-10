@@ -729,21 +729,33 @@ html:has(body.landing) {
 .landing .hero h1.hero-title {
     margin: -1.3rem 0 0.4rem;
     font-family: "Playfair Display", "Bodoni MT", "Didot", Georgia, serif;
-    font-style: italic;
-    font-weight: 900;
-    font-size: clamp(4.5rem, 15vw, 9rem);
+    font-style: normal;
+    font-weight: 700;
+    font-size: clamp(4rem, 16vw, 10.5rem);
     line-height: 1;
-    letter-spacing: -0.02em;
-    color: var(--white);
-    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    letter-spacing: -0.045em;
+    background: linear-gradient(105deg, var(--white) 0%, var(--cream) 42%, var(--gold) 73%, var(--gold-hover) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.3));
 }
 
 .hero-tagline {
     margin: 0.6rem 0 1.2rem;
+    font-family: "Open Sans", sans-serif;
     font-size: clamp(1rem, 2vw, 1.3rem);
-    font-weight: 500;
+    font-style: italic;
+    font-weight: 600;
     letter-spacing: 0.04em;
-    color: var(--cream);
+    color: var(--gold);
+}
+
+.hero-description {
+    max-width: 680px;
+    margin: 1.5rem auto 0;
+    color: var(--cream-2);
+    font-size: clamp(0.95rem, 1.6vw, 1.1rem);
 }
 
 .landing .hero-inner {
@@ -1326,57 +1338,83 @@ html:has(body.landing) {
 .team-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2.5rem;
-    max-width: 960px;
-    margin: 3.4rem auto 0;
+    gap: 1.8rem;
+    max-width: 720px;
+    margin: 3rem auto 0;
     padding: 0;
     list-style: none;
 }
-.team-member { min-width: 0; text-align: center; }
-.team-portrait {
+.team-member { min-width: 0; }
+/* Portrait card: photo on white, a tall accent panel down the left edge, name over a dark fade. */
+.team-card {
+    --team-accent: var(--navy);
     position: relative;
-    height: 310px;
+    aspect-ratio: 3 / 4;
     overflow: hidden;
-    background: #e9dfbb;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 5Q50 17 100 5V89Q50 109 0 89Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-}
-.team-portrait-2 {
-    background: #d6e3ee;
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 10Q50 -7 100 10V96Q50 80 0 96Z'/%3E%3C/svg%3E");
-}
-.team-portrait-3 { background: #efe4c4; }
-.team-photo {
-    display: block;
-    position: absolute;
-    width: 84%;
-    aspect-ratio: 1;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    overflow: hidden;
-    border-radius: 50%;
-    box-shadow: 0 10px 28px rgba(31, 59, 87, 0.1);
+    border-radius: 22px;
+    background: var(--white);
+    box-shadow: 0 14px 34px rgba(31, 59, 87, 0.12);
+    transition: transform 0.35s ease, box-shadow 0.35s ease;
 }
 .team-photo-image {
     position: absolute;
-    width: var(--portrait-width);
-    max-width: none;
-    height: auto;
-    left: var(--portrait-left);
-    top: var(--portrait-top);
-}
-.team-initials {
-    position: absolute;
     inset: 0;
-    display: grid;
-    place-items: center;
-    font-family: Georgia, serif;
-    font-size: 4.5rem;
-    color: var(--navy);
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 25%;
+    transition: transform 0.6s ease;
 }
-.team-member h3 { font-family: inherit; font-size: 1.12rem; margin: 1.1rem 0 0.3rem; }
-.team-title { margin: 0 auto; max-width: 19rem; color: var(--muted); font-size: 0.88rem; }
-.team-meta { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.78rem; }
+/* Multiply lets the panel show on the white backdrop while hair and suits stay in front of it. */
+.team-card-panel {
+    position: absolute;
+    top: 3%;
+    bottom: 0;
+    left: 0;
+    width: 24%;
+    border-radius: 0 999px 0 0;
+    background: var(--team-accent);
+    mix-blend-mode: multiply;
+    overflow: hidden;
+}
+.team-card-panel span {
+    position: absolute;
+    top: 1.4rem;
+    left: 50%;
+    transform: translateX(-50%) rotate(180deg);
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    color: rgba(255, 255, 255, 0.16);
+}
+.team-card-caption {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 3.5rem 1.1rem 1rem;
+    background: linear-gradient(to top, rgba(22, 42, 62, 0.92), rgba(22, 42, 62, 0.55) 45%, transparent);
+    color: var(--white);
+}
+.team-card-caption h3 {
+    margin: 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--gold);
+    font-family: inherit;
+    font-size: 0.98rem;
+    line-height: 1.3;
+    color: var(--white);
+}
+.team-member:hover .team-card { transform: translateY(-6px); box-shadow: 0 22px 44px rgba(31, 59, 87, 0.18); }
+.team-member:hover .team-photo-image { transform: scale(1.04); }
+@media (prefers-reduced-motion: reduce) {
+    .team-card, .team-photo-image { transition: none; }
+    .team-member:hover .team-card, .team-member:hover .team-photo-image { transform: none; }
+}
 
 .service-back {
     display: inline-flex;
@@ -1414,7 +1452,6 @@ html:has(body.landing) {
     .services-grid { margin-right: 1.3rem; margin-left: 1.3rem; gap: 1rem; }
     .service-card { padding-right: 1.1rem; padding-left: 1.1rem; }
     .team-grid { gap: 1.6rem; }
-    .team-portrait { height: 270px; }
     .service-help { flex-direction: column; align-items: flex-start; gap: 1.5rem; }
     .service-help-actions { flex-direction: row; flex-wrap: wrap; }
     .service-related-links { grid-template-columns: 1fr; }
@@ -1425,8 +1462,7 @@ html:has(body.landing) {
     .service-card { padding-right: 1.6rem; padding-left: 1.6rem; }
     .service-card h3 { margin-bottom: 0.6rem; }
     .service-card p { margin-bottom: 1rem; }
-    .team-grid { grid-template-columns: 1fr; gap: 2.5rem; max-width: 310px; margin-top: 2rem; }
-    .team-portrait { height: 300px; }
+    .team-grid { grid-template-columns: 1fr; gap: 1.6rem; max-width: 240px; margin-top: 2rem; }
     .service-detail-copy { grid-template-columns: 1fr; gap: 1.5rem; }
     .service-back { margin-bottom: 1.8rem; }
 }
@@ -2650,3 +2686,8 @@ body.profile-open { overflow: hidden; }
 .signup-agree a:hover { color: var(--gold-hover); }
 
 .quick-results .quick-group { padding: .55rem 1.1rem .2rem; color: #6b7785; font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; pointer-events: none; }
+
+/* Change-password page (shares the sign-in card). */
+.auth-note { margin: 0.2rem 0 1rem; font-size: 0.9rem; opacity: 0.85; }
+.password-change-form .form-help, .password-change-form .help-text { display: block; margin: 0.25rem 0 0.6rem; font-size: 0.78rem; opacity: 0.8; }
+.password-change-form ul { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; color: #ffb4ab; font-size: 0.82rem; }

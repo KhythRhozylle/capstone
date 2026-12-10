@@ -23,7 +23,8 @@ class OfficeDocumentRowForm
         $name = 'office_record_'.($id ?? ('new'.($rowKey ? '_'.$rowKey : '')));
 
         return $this->forms->createNamed($name, OfficeDocumentRecordType::class, $record, [
-            'action' => $this->urls->generate(null === $id ? 'office_document_new' : 'office_document_edit', array_filter(['id' => $id, 'inline' => 1, 'row' => null === $id ? $rowKey : null], static fn ($value) => null !== $value)),
+            // A new row names its tab so the record is filed under the register it was typed into.
+            'action' => $this->urls->generate(null === $id ? 'office_document_new' : 'office_document_edit', array_filter(['id' => $id, 'inline' => 1, 'row' => null === $id ? $rowKey : null, 'sheet' => null === $id ? $record->getSheet()->getId() : null], static fn ($value) => null !== $value)),
             'attr' => ['id' => $name, 'data-action' => 'submit->document-sheet#save', 'data-turbo' => 'false'],
         ]);
     }

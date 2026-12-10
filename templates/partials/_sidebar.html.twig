@@ -1,11 +1,34 @@
 <nav class="side-nav" aria-label="{{ label }}">
     {% for group in groups %}
         {% for item in group.items %}
-            <a class="side-nav-link{{ item.active ? ' is-active' : '' }}" href="{{ path(item.route) }}"{% if item.active %} aria-current="page"{% endif %}>
-                {% include 'partials/_icon.html.twig' with {name: item.icon, class: 'nav-icon'} only %}
-                <span class="nav-label">{{ item.label }}</span>
-                {% if item.active %}<span class="nav-active-dot" aria-hidden="true"></span>{% endif %}
-            </a>
+            {% if item.children is defined %}
+                {% set open = false %}
+                {% for child in item.children %}{% if child.active %}{% set open = true %}{% endif %}{% endfor %}
+                {% set group_id = 'nav-group-' ~ item.label|lower|replace({' ': '-'}) %}
+                <div class="side-nav-group{{ open ? ' is-open' : '' }}" data-controller="nav-group" data-nav-group-open-value="{{ open ? 'true' : 'false' }}">
+                    <button class="side-nav-link side-nav-parent{{ open ? ' has-active' : '' }}" type="button" aria-expanded="{{ open ? 'true' : 'false' }}" aria-controls="{{ group_id }}" data-action="nav-group#toggle" data-nav-group-target="button">
+                        {% include 'partials/_icon.html.twig' with {name: item.icon, class: 'nav-icon'} only %}
+                        <span class="nav-label">{{ item.label }}</span>
+                        {% include 'partials/_icon.html.twig' with {name: 'chevron', class: 'nav-chevron'} only %}
+                    </button>
+                    <div class="side-nav-sub" id="{{ group_id }}" role="group" aria-label="{{ item.label }}" data-nav-group-target="panel"{% if not open %} hidden{% endif %}>
+                        <div class="side-nav-sub-inner">
+                            {% for child in item.children %}
+                                <a class="side-nav-link side-nav-child{{ child.active ? ' is-active' : '' }}" href="{{ path(child.route) }}"{% if child.active %} aria-current="page"{% endif %}>
+                                    {% include 'partials/_icon.html.twig' with {name: child.icon, class: 'nav-icon'} only %}
+                                    <span class="nav-label">{{ child.label }}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% else %}
+                <a class="side-nav-link{{ item.active ? ' is-active' : '' }}" href="{{ path(item.route) }}"{% if item.active %} aria-current="page"{% endif %}>
+                    {% include 'partials/_icon.html.twig' with {name: item.icon, class: 'nav-icon'} only %}
+                    <span class="nav-label">{{ item.label }}</span>
+                    {% if item.active %}<span class="nav-active-dot" aria-hidden="true"></span>{% endif %}
+                </a>
+            {% endif %}
         {% endfor %}
     {% endfor %}
     {% if app.user %}

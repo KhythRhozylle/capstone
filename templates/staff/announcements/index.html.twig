@@ -1,29 +1,45 @@
 {% extends is_granted('ROLE_PUBLICATION') ? 'layouts/account.html.twig' : 'layouts/staff.html.twig' %}
-{% block title %}Announcements{% endblock %}
+{% set archived = archived|default(false) %}
+{% block title %}{{ archived ? 'Archived announcements' : 'Announcements' }}{% endblock %}
 {% block content %}
 <div class="page-header">
-    <div>
-        <h1>{{ archived|default(false) ? 'Archived announcements' : 'Announcements' }}</h1>
-        <p class="page-description">Share updates and keep the campus community informed.</p>
+    <div class="announcement-heading">
+        {% if archived %}
+            <a class="btn btn-outline btn-sm btn-icon-only" href="{{ path('staff_announcements') }}" aria-label="Back to announcements" title="Back to announcements">{{ include('partials/_icon.html.twig', {name: 'back'}) }}</a>
+        {% endif %}
+        <div>
+            <h1>{{ archived ? 'Archived announcements' : 'Announcements' }}</h1>
+            <p class="page-description">{{ archived ? 'Announcements older than seven days.' : 'Share updates and keep the campus community informed.' }}</p>
+        </div>
     </div>
     <div class="announcement-actions">
         {% if is_granted('ANNOUNCEMENT_PUBLISH') %}
             <a class="btn" href="{{ path('staff_announcement_new') }}">Publish announcement</a>
         {% endif %}
-        {% if staff_workspace(app.user) or is_granted('ROLE_PUBLICATION') %}
-            <a class="topbar-icon" href="{{ path(archived|default(false) ? 'staff_announcements' : 'staff_announcements_archive') }}" aria-label="{{ archived|default(false) ? 'Active announcements' : 'Announcement archive' }}" title="{{ archived|default(false) ? 'Active announcements' : 'Announcement archive' }}">{% include 'partials/_icon.html.twig' with {name: 'archive'} only %}</a>
+        {% if not archived and (staff_workspace(app.user) or is_granted('ROLE_PUBLICATION')) %}
+            <a class="topbar-icon" href="{{ path('staff_announcements_archive') }}" aria-label="Announcement archive" title="Announcement archive">{% include 'partials/_icon.html.twig' with {name: 'archive'} only %}</a>
         {% endif %}
     </div>
 </div>
 <div class="announcement-grid">
 {% for item in announcements %}
     <article class="panel announcement-card">
-        <div class="panel-header"><p class="panel-kicker">{{ item.publishedAt|date('M j, Y') }}</p><span class="badge">{{ item.scope.label }}</span></div>
+        <div class="panel-header"><p class="panel-kicker">{{ item.publishedAt|date('M j, Y') }}{% if item.updatedAt %} · Edited{% endif %}</p><span class="badge">{{ item.scope.label }}</span></div>
         <h2 class="panel-title">{{ item.title }}</h2>
         <p>{{ item.body|length > 240 ? item.body|slice(0, 240) ~ '…' : item.body }}</p>
+        {% if is_granted('ANNOUNCEMENT_MANAGE', item) %}
+            <div class="announcement-card-actions">
+                <a class="btn btn-outline btn-sm" href="{{ path('staff_announcement_edit', {id: item.id, from: archived ? 'archive' : null}) }}">Edit</a>
+                <form method="post" action="{{ path('staff_announcement_delete', {id: item.id}) }}" data-turbo="false" onsubmit="return confirm('Delete this announcement? It is removed for everyone and cannot be undone.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('announcement-delete-' ~ item.id) }}">
+                    {% if archived %}<input type="hidden" name="from" value="archive">{% endif %}
+                    <button class="btn btn-outline btn-sm btn-danger" type="submit">Delete</button>
+                </form>
+            </div>
+        {% endif %}
     </article>
 {% else %}
-    <section class="panel empty-state"><strong>{{ archived|default(false) ? 'No archived announcements' : 'No announcements published' }}</strong>{% if is_granted('ANNOUNCEMENT_PUBLISH') %}<p>Publish an update to share it with the campus community.</p><a class="btn btn-outline" href="{{ path('staff_announcement_new') }}">Create announcement</a>{% else %}<p>Updates for your office and campus community will appear here.</p>{% endif %}</section>
+    <section class="panel empty-state"><strong>{{ archived ? 'No archived announcements' : 'No announcements published' }}</strong>{% if is_granted('ANNOUNCEMENT_PUBLISH') %}<p>Publish an update to share it with the campus community.</p><a class="btn btn-outline" href="{{ path('staff_announcement_new') }}">Create announcement</a>{% else %}<p>Updates for your office and campus community will appear here.</p>{% endif %}</section>
 {% endfor %}
 </div>
 {% endblock %}

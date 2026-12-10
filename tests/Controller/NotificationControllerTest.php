@@ -21,18 +21,18 @@ class NotificationControllerTest extends WebTestCase
         $client->request('GET', '/portal/notifications');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.content', 'Unread');
-        self::assertSelectorExists('form[action="/portal/notifications/17/read"] input[name="_token"]');
+        self::assertSelectorExists('.notification-card.is-unread');
+        self::assertSelectorExists('form[action="/notifications/17/read"] input[name="_token"]');
 
         $client->submitForm('Mark read');
 
-        self::assertResponseRedirects('/portal/notifications');
+        self::assertResponseRedirects('/notifications', 303);
         self::assertTrue($notification->isRead());
         self::assertSame(1, $this->flushes);
         $client->followRedirect();
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.content', 'Read');
-        self::assertSelectorNotExists('form[action="/portal/notifications/17/read"]');
+        self::assertSelectorNotExists('.notification-card.is-unread');
+        self::assertSelectorNotExists('form[action="/notifications/17/read"]');
     }
 
     public function testInvalidCsrfTokenDoesNotMarkNotificationAsRead(): void

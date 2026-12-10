@@ -14,7 +14,7 @@ use App\Entity\StatusHistory;
 use App\Entity\StudentProfile;
 use App\Entity\User;
 use App\Service\LegacyAccountCleanup;
-use App\Service\OfficialStaffAccounts;
+use App\DataFixtures\SampleSasAccounts;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -75,7 +75,7 @@ class LegacyAccountCleanupTest extends KernelTestCase
             foreach (['student@norsu.edu.ph', 'student.bais@norsu.edu.ph', 'vp.sas@norsu.edu.ph'] as $email) {
                 self::assertNull($manager->getRepository(User::class)->findOneBy(['email' => $email]));
             }
-            foreach (OfficialStaffAccounts::ACCOUNTS as [$email]) {
+            foreach (SampleSasAccounts::ACCOUNTS as [$email]) {
                 self::assertNotNull($manager->getRepository(User::class)->findOneBy(['email' => $email]));
             }
             self::assertSame('preserve-this-password', $manager->find(User::class, $registeredId)->getPassword());

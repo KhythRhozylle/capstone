@@ -4,11 +4,13 @@ namespace App\Controller;
 
 use App\Entity\User;
 use App\Enum\AppointmentStatus;
+use App\Enum\MarketplaceProductStatus;
 use App\Enum\RequestStatus;
 use App\Form\AppointmentMeetingType;
 use App\Form\AppointmentRescheduleType;
 use App\Repository\AppointmentRepository;
 use App\Repository\DocumentRequestRepository;
+use App\Repository\MarketplaceProductRepository;
 use App\Repository\OfficeUnavailableRepository;
 use App\Repository\SasUnitRepository;
 use App\Service\AppNotifier;
@@ -41,6 +43,7 @@ class StaffController extends AbstractController
         AppointmentRepository $appointments,
         DocumentRequestRepository $documents,
         WorkspaceActivity $activity,
+        MarketplaceProductRepository $products,
     ): Response {
         $scope = StaffScope::for($user);
         $appointmentRows = $appointments->findForStaff($scope->unit, $scope->campus, $scope->directorateCode);
@@ -51,6 +54,11 @@ class StaffController extends AbstractController
             'documents' => \array_slice($documentRows, 0, 8),
             'activity' => $activity->summarize($appointmentRows, $documentRows),
             'scope' => $scope,
+            // Product Approval section, only for the Head of Student Enterprise Development.
+            'marketplaceReview' => $this->isGranted('MARKETPLACE_REVIEWER') ? [
+                'counts' => $products->countByStatus(),
+                'pending' => \array_slice($products->findForReview(MarketplaceProductStatus::Pending)['products'], 0, 5),
+            ] : null,
         ]);
     }
 
@@ -228,27 +236,52 @@ class StaffController extends AbstractController
         return $this->redirectToRoute('staff_appointment_show', ['id' => $id]);
     }
 
+    /** The register sheet: one tab per document register (?sheet=), each with its own records and columns. */
     #[Route('/documents', name: 'staff_documents', methods: ['GET'])]
-    public function documents(DocumentRequestRepository $documents, \App\Repository\OfficeDocumentRecordRepository $records, \App\Service\OfficeDocumentRowForm $rowForms, \App\Service\OfficeDocumentRegister $register, \App\Repository\OfficeDocumentColumnRepository $columns, \App\Repository\CampusRepository $campuses, \App\Repository\OfficeDocumentStatusRepository $statuses, #[CurrentUser] User $user): Response
+    public function documents(Request $request, \App\Repository\OfficeDocumentRecordRepository $records, \App\Service\OfficeDocumentRowForm $rowForms, \App\Service\OfficeDocumentRegister $register, \App\Service\OfficeDocumentSheets $sheets, \App\Repository\OfficeDocumentColumnRepository $columns, \App\Repository\CampusRepository $campuses, \App\Repository\OfficeDocumentStatusRepository $statuses, #[CurrentUser] User $user): Response
     {
-        $scope = StaffScope::for($user);
-
-        $rows = $records->forOfficial($user);
+        $session = $request->getSession();
+        $requested = $request->query->get('sheet');
+        $sheet = $sheets->select($user, is_string($requested) && ctype_digit($requested) ? (int) $requested : null, $session->get(self::LAST_SHEET));
+        if (null !== $sheet) {
+            // Coming back to the register reopens the tab the official last worked in.
+            $session->set(self::LAST_SHEET, $sheet->getId());
+        }
+        $rows = null === $sheet ? [] : $records->forOfficial($user, false, $sheet);
         $recordForms = [];
         foreach ($rows as $row) {
             $recordForms[$row->getId()] = $rowForms->create($row)->createView();
         }
-        $newRecord = ($this->workspace->personalUnit($user) ?? $user->getStaffUnit()) ? $register->create($user) : null;
+        // New rows and columns can only be added to the official's own office's tabs.
+        $manageable = null !== $sheet && $this->isGranted(\App\Security\OfficeDocumentSheetVoter::MANAGE, $sheet);
+        $newRecord = $manageable ? $register->create($user, $sheet) : null;
+        $tabs = $sheets->tabsFor($user);
+        $own = $sheets->ownUnit($user);
 
         return $this->render('staff/documents/index.html.twig', [
             'records' => $rows,
+            'sheet' => $sheet,
+            'tabs' => $tabs,
+            'ownUnit' => $own,
+            'tabCounts' => $records->countsBySheet($tabs),
             'campuses' => $campuses->alphabetical(),
             'statuses' => $statuses->ordered(),
             'recordForms' => $recordForms,
-            'columns' => $columns->forOfficial($user),
-            'columnForm' => $newRecord ? $this->createForm(\App\Form\OfficeDocumentColumnType::class, new \App\Entity\OfficeDocumentColumn($newRecord->getUnit()), ['action' => $this->generateUrl('office_document_column_new'), 'attr' => ['data-action' => 'submit->document-sheet#addColumn', 'data-turbo' => 'false']])->createView() : null,
+            'columns' => null === $sheet ? [] : $columns->forSheet($sheet),
+            'columnForm' => $newRecord ? $this->createForm(\App\Form\OfficeDocumentColumnType::class, new \App\Entity\OfficeDocumentColumn($sheet), ['action' => $this->generateUrl('office_document_column_new', ['sheet' => $sheet->getId()]), 'attr' => ['data-action' => 'submit->document-sheet#addColumn', 'data-turbo' => 'false']])->createView() : null,
             'newRecord' => $newRecord,
             'newRecordForm' => $newRecord ? $rowForms->create($newRecord)->createView() : null,
+        ]);
+    }
+
+    private const LAST_SHEET = 'office_document_sheet';
+
+    #[Route('/document-tracking', name: 'staff_document_tracking', methods: ['GET'])]
+    public function documentTracking(DocumentRequestRepository $documents, #[CurrentUser] User $user): Response
+    {
+        $scope = StaffScope::for($user);
+
+        return $this->render('staff/documents/tracking.html.twig', [
             'documents' => $documents->findForStaff($scope->unit, $scope->campus, $scope->directorateCode),
         ]);
     }

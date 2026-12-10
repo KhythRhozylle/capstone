@@ -14,7 +14,7 @@ use App\Entity\OfficeUnavailable;
 use App\Entity\SasUnit;
 use App\Entity\User;
 use App\Enum\FeedbackKind;
-use App\Service\OfficialStaffAccounts;
+use App\DataFixtures\SampleSasAccounts;
 use App\Service\StaffWorkspace;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -66,7 +66,7 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
 
     public static function officeAccounts(): iterable
     {
-        foreach (OfficialStaffAccounts::ACCOUNTS as [$email]) {
+        foreach (SampleSasAccounts::ACCOUNTS as [$email]) {
             if ('vpsas@norsu.edu.ph' !== $email) {
                 yield $email => [$email];
             }
@@ -90,20 +90,21 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
             $nav = $this->client->getCrawler()->filter('.side-nav')->text();
             self::assertSelectorCount(1, '.side-nav .side-nav-heading');
             self::assertSelectorTextSame('.side-nav .side-nav-heading.sidebar-community-heading', 'Community');
-            self::assertSelectorNotExists('.side-nav .side-nav-group');
+            self::assertSelectorCount(1, '.side-nav .side-nav-group');
             self::assertSelectorExists('.side-nav .sidebar-community-heading + a.side-nav-link.marketplace-link[href="/marketplace"] svg.nav-icon');
             self::assertSelectorNotExists('.side-nav .marketplace-link.is-active, .side-nav .marketplace-link[aria-current]');
             if (str_starts_with($path, '/staff/announcements')) {
                 $archived = str_ends_with($path, '/archive');
-                $archiveUrl = $archived ? '/staff/announcements' : '/staff/announcements/archive';
-                $archiveLabel = $archived ? 'Active announcements' : 'Announcement archive';
+                $expected = $archived ? [] : ['/staff/announcements/archive'];
                 $canPublish = in_array($email, ['sds@norsu.edu.ph', 'sws@norsu.edu.ph', 'isps@norsu.edu.ph'], true);
                 $actionUrls = $this->client->getCrawler()->filter('.page-header .announcement-actions > a')->each(static fn ($action): string => $action->attr('href'));
-                self::assertSame($canPublish ? ['/staff/announcements/new', $archiveUrl] : [$archiveUrl], $actionUrls);
-                self::assertSelectorExists('.page-header .announcement-actions > a.topbar-icon[aria-label="'.$archiveLabel.'"][href="'.$archiveUrl.'"] svg.app-icon');
+                self::assertSame($canPublish ? ['/staff/announcements/new', ...$expected] : $expected, $actionUrls);
+                self::assertSelectorExists($archived
+                    ? '.page-header a.btn-icon-only[aria-label="Back to announcements"][href="/staff/announcements"] svg.app-icon'
+                    : '.page-header .announcement-actions > a.topbar-icon[aria-label="Announcement archive"][href="/staff/announcements/archive"] svg.app-icon');
             }
             self::assertSelectorExists('.side-nav a.side-nav-link[href="/staff/activity"]');
-            foreach (['Appointments', 'Documentation guide', 'Feedbacks', 'Activity log'] as $label) {
+            foreach (['Appointments', 'Documentation guide', 'Feedback', 'Activity log'] as $label) {
                 self::assertStringContainsString($label, $nav, $email.' '.$path);
             }
             // The menu is the VPSAS reference menu: no specialist or directorate desk entry.
@@ -191,7 +192,7 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
         $this->client->request('GET', '/staff/appointments/calendar');
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('[popover="auto"] button');
-        self::assertSelectorNotExists('dialog, select[name^="office_unavailable"], input[name^="office_unavailable"]');
+        self::assertSelectorNotExists('main dialog, select[name^="office_unavailable"], input[name^="office_unavailable"]');
         $token = $this->client->getCrawler()->filter('[data-appointment-calendar-csrf-value]')->attr('data-appointment-calendar-csrf-value');
         $day = (new \DateTimeImmutable('tomorrow'))->format('Y-m-d');
         $payload = ['date' => $day, 'start' => 540, 'unavailable' => true];
@@ -273,8 +274,8 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
         $this->manager->flush();
         foreach (['sds@norsu.edu.ph' => 'GOV', 'sws@norsu.edu.ph' => 'ENT', 'isps@norsu.edu.ph' => 'CLINIC', 'studentgovernment@norsu.edu.ph' => 'GOV'] as $email => $allowed) {
             $this->client->loginUser($this->account($email));
-            foreach (['appointments' => [0, 'APT-'], 'documents' => [1, 'DOC-'], 'concerns' => [2, 'CON-']] as $path => [$index, $marker]) {
-                $this->client->request('GET', '/staff/'.$path);
+            foreach (['appointments' => [0, 'APT-'], 'documents' => [1, 'DOC-']] as $path => [$index, $marker]) {
+                $this->client->request('GET', 'documents' === $path ? '/staff/document-tracking' : '/staff/'.$path);
                 self::assertResponseIsSuccessful();
                 self::assertSelectorTextContains('main', $marker.$allowed);
                 $listText = $this->client->getCrawler()->filter('main')->text();
@@ -340,7 +341,9 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
         self::assertSelectorTextContains('main', 'Older clinic notice');
         $this->client->request('GET', '/staff/activity');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('table', $head->getFullName());
+        // Opening pages is not activity: only actions (added, updated, deleted…) are listed.
+        self::assertSelectorTextNotContains('table', 'Viewed');
+        self::assertSelectorTextContains('table', 'No activity recorded yet');
     }
 
     public function testMissingUnitAssignmentsDoNotExposeAllRecords(): void
@@ -404,7 +407,7 @@ class DirectorateHeadWorkspaceTest extends WebTestCase
         $crawler = $this->client->request('GET', '/staff/documents/'.$id);
         $token = $crawler->filter('form[action$="/delete"] input[name="_token"]')->attr('value');
         $this->client->request('POST', '/staff/documents/'.$id.'/delete', ['_token' => $token]);
-        self::assertResponseRedirects('/staff/documents', 303);
+        self::assertResponseRedirects('/staff/document-tracking', 303);
         self::assertNull($this->manager->find(DocumentRequest::class, $id));
         $this->client->request('GET', '/staff/documents/'.$id);
         self::assertResponseStatusCodeSame(404);

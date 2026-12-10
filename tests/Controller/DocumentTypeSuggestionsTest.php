@@ -115,7 +115,7 @@ class DocumentTypeSuggestionsTest extends WebTestCase
         self::assertSelectorTextContains('main', $name);
 
         $this->login($this->staffId);
-        foreach (['/staff/documents', '/staff/documents/'.$id] as $url) {
+        foreach (['/staff/document-tracking', '/staff/documents/'.$id] as $url) {
             $this->client->request('GET', $url);
             self::assertResponseIsSuccessful();
             self::assertSelectorTextContains('main', $name);
@@ -185,7 +185,7 @@ class DocumentTypeSuggestionsTest extends WebTestCase
                     $this->submitStaff($name, 'Invalid document '.$index);
                 }
                 self::assertResponseStatusCodeSame(422);
-                self::assertSelectorTextContains('form', 2 === $index ? '255' : 'This value should not be blank.');
+                self::assertSelectorTextContains('form', 2 === $index ? '255' : 'Enter a document type or choose a suggestion.');
                 self::assertSame(0, $this->manager->getRepository(DocumentRequest::class)->count([]));
                 self::assertSame(0, $this->manager->getRepository(StatusHistory::class)->count([]));
                 self::assertSame(0, $this->manager->getRepository(Notification::class)->count([]));
@@ -201,7 +201,7 @@ class DocumentTypeSuggestionsTest extends WebTestCase
         self::assertResponseRedirects(null, 303);
         $document = $this->freshDocument('Escaped custom document');
         $id = $document->getId();
-        foreach (['/staff/documents', '/staff/documents/'.$id, '/staff/documents/'.$id.'/edit'] as $url) {
+        foreach (['/staff/document-tracking', '/staff/documents/'.$id, '/staff/documents/'.$id.'/edit'] as $url) {
             $crawler = $this->client->request('GET', $url);
             self::assertResponseIsSuccessful();
             self::assertCount(0, $crawler->filter('script[data-document-name-xss]'));

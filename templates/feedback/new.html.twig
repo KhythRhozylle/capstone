@@ -1,0 +1,18 @@
+{% extends 'layouts/portal.html.twig' %}
+{% block title %}Give feedback{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>Give feedback</h1><p class="page-description">Choose the SAS office and rate its service. Your answers are sent to that office and counted in its satisfaction rating.</p></div>
+    <a class="btn btn-outline" href="{{ path('portal_feedback') }}">My feedback</a>
+</div>
+<section class="panel">
+    {{ form_start(form, {attr: {class: 'stack-form feedback-form', novalidate: 'novalidate', 'data-turbo': 'false'}}) }}
+        {{ form_errors(form) }}
+        {{ form_row(form.unit) }}
+        {% include 'feedback/_questions.html.twig' with {answers: form.answers} only %}
+        {{ form_row(form.comment) }}
+        <div class="feedback-identity">{{ form_row(form.anonymous) }}</div>
+        <div class="form-actions"><button class="btn" type="submit">Send feedback</button></div>
+    {{ form_end(form) }}
+</section>
+{% endblock %}

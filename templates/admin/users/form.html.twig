@@ -1,0 +1,43 @@
+{% extends 'layouts/staff.html.twig' %}
+{% block title %}{{ account ? 'Edit account' : 'Add SAS account' }}{% endblock %}
+{% block content %}
+<div class="people-header">
+    <div><h1>{{ account ? 'Edit account' : 'Add SAS account' }}</h1><p class="people-sub">{{ account ? (account.fullName ?: account.email) : 'The office and position decide which workspace the new account opens.' }}</p></div>
+    <div class="people-actions"><a class="btn btn-outline" href="{{ account ? path('admin_user_show', {id: account.id}) : path('admin_users') }}">Cancel</a></div>
+</div>
+<section class="people-card account-form-card">
+    {{ form_start(form, {attr: {class: 'account-form', novalidate: 'novalidate', 'data-turbo': 'false', 'data-controller': 'sas-account-form'}}) }}
+        {{ form_errors(form) }}
+        <fieldset>
+            <legend>Personal information</legend>
+            <div class="account-form-grid">
+                {{ form_row(form.firstName) }}
+                {{ form_row(form.lastName) }}
+                {{ form_row(form.email) }}
+                {{ form_row(form.campus) }}
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>Office and position</legend>
+            <div class="account-form-grid">
+                {{ form_row(form.directorate) }}
+                {{ form_row(form.unit) }}
+                {{ form_row(form.position) }}
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>Access</legend>
+            <div class="account-form-grid">
+                {% if form.status is defined %}{{ form_row(form.status) }}{% endif %}
+                {% if form.temporaryPassword is defined %}{{ form_row(form.temporaryPassword) }}{% endif %}
+            </div>
+            {{ form_row(form.admin) }}
+            {% if form.adoptExisting is defined %}<div class="account-adopt">{{ form_row(form.adoptExisting) }}</div>{% endif %}
+        </fieldset>
+        <div class="account-form-actions">
+            <a class="btn btn-outline" href="{{ account ? path('admin_user_show', {id: account.id}) : path('admin_users') }}">Cancel</a>
+            <button class="btn btn-primary" type="submit">{{ account ? 'Save changes' : 'Create account' }}</button>
+        </div>
+    {{ form_end(form) }}
+</section>
+{% endblock %}

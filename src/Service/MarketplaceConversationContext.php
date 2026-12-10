@@ -26,6 +26,10 @@ class MarketplaceConversationContext
         if (null === $recipient || !in_array($product->getSeller()->getId(), [$user->getId(), $recipient->getId()], true)) {
             throw new AccessDeniedHttpException('The product seller must be part of this conversation.');
         }
+        if (!$product->isApproved() && $product->getSeller()->getId() !== $user->getId()) {
+            // Buyers cannot start inquiries about listings that are not publicly approved.
+            return null;
+        }
 
         return $this->hasInquiry($product, $user, $recipient) ? null : $product;
     }

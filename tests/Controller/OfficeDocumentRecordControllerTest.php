@@ -54,6 +54,28 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertSelectorExists('.side-nav a[href="/staff/documents"][aria-current="page"]');
     }
 
+    public function testMonitoringAndTrackingAreSeparatePagesUnderTheDocumentsMenu(): void
+    {
+        $this->client->request('GET', '/staff/documents');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.sheet-panel[data-controller="document-sheet"]');
+        self::assertSelectorNotExists('a[href^="/staff/documents/"].table-link');
+        self::assertStringNotContainsString('Student document requests', $this->client->getResponse()->getContent());
+        self::assertSelectorExists('.side-nav-group[data-nav-group-open-value="true"] a[href="/staff/documents"][aria-current="page"]');
+        self::assertSelectorExists('.side-nav-group a[href="/staff/document-tracking"]');
+        self::assertSelectorNotExists('.side-nav a.side-nav-link:not(.side-nav-child)[href="/staff/documents"]');
+
+        $this->client->request('GET', '/staff/document-tracking');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Document tracking');
+        self::assertSelectorTextContains('main', 'Student document requests');
+        // Same list design as the Appointments page.
+        self::assertSelectorExists('.people-header .people-actions a.people-add[href="/staff/documents"]');
+        self::assertSelectorExists('.people-card[data-controller="paged-table"] table.people-table');
+        self::assertSelectorNotExists('.sheet-panel');
+        self::assertSelectorExists('.side-nav-group[data-nav-group-open-value="true"] a[href="/staff/document-tracking"][aria-current="page"]');
+    }
+
     public function testOfficialRecordsEditsPrintsExportsAndDeletesAnOfficeDocument(): void
     {
         $this->submit();
@@ -105,7 +127,8 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertSelectorTextContains('main', 'Updated office certification');
         $token = $crawler->filter('form[action$="/delete"] input[name="_token"]')->attr('value');
         $this->client->request('POST', '/staff/document-records/'.$id.'/delete', ['_token' => $token]);
-        self::assertResponseRedirects('/staff/documents', 303);
+        // Deleting returns to the register tab the record was in.
+        self::assertResponseRedirects('/staff/documents?sheet='.$record->getSheet()->getId(), 303);
         self::assertNotNull($this->manager->find(OfficeDocumentRecord::class, $id)->getArchivedAt());
         $crawler = $this->client->request('GET', '/staff/documents');
         self::assertCount(0, $crawler->filter('tr[data-record-id="'.$id.'"]'));
@@ -434,6 +457,180 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
         self::assertStringStartsWith('%PDF-', $this->client->getResponse()->getContent());
     }
 
+    public function testTypedColumnsAreInsertedBesideTheChosenHeaderAndKeepTheirTypes(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $token = $crawler->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $create = function (string $label, string $type, string $after, array $options = []) use ($token): array {
+            $this->client->request('POST', '/staff/document-records/columns/new', ['office_document_column' => ['label' => $label, 'type' => $type, 'after' => $after, 'options' => json_encode($options), 'count' => '1', '_token' => $token]], [], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertResponseStatusCodeSame(201);
+
+            return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        };
+        $dropdown = $create('Remarks', 'dropdown', 'campus', ['Urgent', 'Normal', 'Urgent', ' ']);
+        $date = $create('Due date', 'date', 'status');
+        $amount = $create('Fee', 'amount', $dropdown['key']);
+        self::assertSame(['Urgent', 'Normal'], $dropdown['options'], 'Blank and repeated options are dropped.');
+
+        // Order: Campus, Remarks (after Campus), Fee (after Remarks), Particular ... Status, Due date, Actions.
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        $keys = $crawler->filter('.office-document-table thead th[data-column-key]')->each(static fn ($th) => $th->attr('data-column-key'));
+        self::assertSame(['campus', 'column:'.$dropdown['id'], 'column:'.$amount['id'], 'particular', 'amount', 'receivedAt', 'receivedBy', 'releasedAt', 'releasedBy', 'status', 'column:'.$date['id']], $keys);
+        $rowKeys = $crawler->filter('form[name="office_record_new"]')->ancestors()->filter('tr')->first()->filter('td[data-column-key]')->each(static fn ($td) => $td->attr('data-column-key'));
+        self::assertSame($keys, $rowKeys, 'Every row follows the header order.');
+
+        self::assertSelectorExists('select[name="office_record_new[column_'.$dropdown['id'].']"] option[value="Urgent"]');
+        self::assertSelectorExists('input[type="date"][name="office_record_new[column_'.$date['id'].']"]');
+        self::assertSelectorExists('.sheet-money input[name="office_record_new[column_'.$amount['id'].']"]');
+
+        $form = $crawler->filter('form[name="office_record_new"]')->form([
+            'office_record_new[particular]' => 'Typed columns record', 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending'),
+            'office_record_new[column_'.$dropdown['id'].']' => 'Urgent', 'office_record_new[column_'.$date['id'].']' => '2026-11-05', 'office_record_new[column_'.$amount['id'].']' => '1250.5',
+        ]);
+        $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
+        $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $record = $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy(['particular' => 'Typed columns record']);
+        self::assertSame('Urgent', $record->getExtraData()[$dropdown['id']]);
+        self::assertSame('2026-11-05', $record->getExtraData()[$date['id']]);
+        self::assertSame('1250.50', $record->getExtraData()[$amount['id']]);
+
+        // Types and values survive a refresh; a bad amount is rejected without touching the saved one.
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        $name = 'office_record_'.$record->getId();
+        self::assertSelectorExists('select[name="'.$name.'[column_'.$dropdown['id'].']"] option[value="Urgent"][selected]');
+        self::assertSelectorExists('input[type="date"][name="'.$name.'[column_'.$date['id'].']"][value="2026-11-05"]');
+        $form = $crawler->filter('form[name="'.$name.'"]')->form();
+        $values = $form->getPhpValues();
+        $values[$name]['column_'.$amount['id']] = 'twelve pesos';
+        $this->client->request('POST', $form->getUri(), $values, [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(422);
+        $this->manager->clear();
+        self::assertSame('1250.50', $this->manager->getRepository(OfficeDocumentRecord::class)->find($record->getId())->getExtraData()[$amount['id']]);
+    }
+
+    public function testColumnsCanBeRenamedAndDropdownOptionsEdited(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $token = $crawler->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $this->client->request('POST', '/staff/document-records/columns/new', ['office_document_column' => ['label' => 'Priority', 'type' => 'dropdown', 'after' => 'status', 'options' => json_encode(['Low', 'High']), 'count' => '1', '_token' => $token]], [], ['HTTP_ACCEPT' => 'application/json']);
+        $column = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->client->request('POST', '/staff/document-records/columns/'.$column['id'].'/edit', ['label' => 'Urgency', 'options' => json_encode(['Low', 'Medium', 'High']), '_token' => 'invalid'], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/staff/document-records/columns/'.$column['id'].'/edit', ['label' => 'Urgency', 'options' => json_encode([]), '_token' => $token], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(422);
+        $this->client->request('POST', '/staff/document-records/columns/'.$column['id'].'/edit', ['label' => 'Urgency', 'options' => json_encode(['Low', 'Medium', 'High']), '_token' => $token], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+        $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        self::assertSelectorTextContains('th[data-column-id="'.$column['id'].'"]', 'Urgency');
+        self::assertSelectorExists('select[name="office_record_new[column_'.$column['id'].']"] option[value="Medium"]');
+
+        // Another office cannot edit this column.
+        $this->login('studententerprise@norsu.edu.ph');
+        $this->client->request('GET', '/staff/documents');
+        $token = $this->client->getCrawler()->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $this->client->request('POST', '/staff/document-records/columns/'.$column['id'].'/edit', ['label' => 'Hijacked', 'options' => json_encode(['x']), '_token' => $token], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(404);
+    }
+
+    public function testCustomColumnsCanBeDeletedAndTheOrderStaysIntact(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $token = $crawler->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $create = function (string $label, string $after) use ($token): array {
+            $this->client->request('POST', '/staff/document-records/columns/new', ['office_document_column' => ['label' => $label, 'type' => 'text', 'after' => $after, 'options' => '[]', 'count' => '1', '_token' => $token]], [], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertResponseStatusCodeSame(201);
+
+            return json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        };
+        $first = $create('Description', 'campus');
+        $second = $create('Notes', $first['key']);
+
+        $this->client->request('POST', '/staff/document-records/columns/'.$first['id'].'/delete', ['_token' => 'invalid'], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/staff/document-records/columns/'.$first['id'].'/delete', ['_token' => $token], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        $keys = $crawler->filter('.office-document-table thead th[data-column-key]')->each(static fn ($th) => $th->attr('data-column-key'));
+        self::assertSame(['campus', 'column:'.$second['id'], 'particular', 'amount', 'receivedAt', 'receivedBy', 'releasedAt', 'releasedBy', 'status'], $keys);
+        self::assertSelectorNotExists('th[data-column-id="'.$first['id'].'"]');
+
+        // Another office cannot delete it.
+        $this->login('studententerprise@norsu.edu.ph');
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $other = $crawler->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $this->client->request('POST', '/staff/document-records/columns/'.$second['id'].'/delete', ['_token' => $other], [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseStatusCodeSame(404);
+        self::assertNotNull($this->manager->getRepository(\App\Entity\OfficeDocumentColumn::class)->find($second['id']));
+    }
+
+    public function testDeletedColumnsKeepTheirValuesAndCanBeRestored(): void
+    {
+        $crawler = $this->client->request('GET', '/staff/documents');
+        $token = $crawler->filter('input[name="office_document_column[_token]"]')->attr('value');
+        $post = function (string $url, array $data) {
+            $this->client->request('POST', $url, $data, [], ['HTTP_ACCEPT' => 'application/json']);
+
+            return $this->client;
+        };
+        $post('/staff/document-records/columns/new', ['office_document_column' => ['label' => 'Description', 'type' => 'text', 'after' => 'campus', 'options' => '[]', 'count' => '1', '_token' => $token]]);
+        $column = json_decode($this->client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $id = $column['id'];
+
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => 'Undo record', 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending'), 'office_record_new[column_'.$id.']' => 'Kept value']);
+        $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
+        $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
+        self::assertResponseIsSuccessful();
+
+        $post('/staff/document-records/columns/'.$id.'/delete', ['_token' => $token]);
+        self::assertResponseIsSuccessful();
+        $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        self::assertSelectorNotExists('th[data-column-id="'.$id.'"]');
+        // The column is soft-deleted, so its values are still stored on the record.
+        $this->manager->clear();
+        $record = $this->manager->getRepository(OfficeDocumentRecord::class)->findOneBy(['particular' => 'Undo record']);
+        self::assertSame('Kept value', $record->getExtraData()[$id]);
+        self::assertNotNull($this->manager->getRepository(\App\Entity\OfficeDocumentColumn::class)->find($id)->getDeletedAt());
+
+        $post('/staff/document-records/columns/'.$id.'/restore', ['_token' => 'invalid']);
+        self::assertResponseStatusCodeSame(403);
+        $post('/staff/document-records/columns/'.$id.'/restore', ['_token' => $token]);
+        self::assertResponseIsSuccessful();
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        self::assertSelectorExists('th[data-column-id="'.$id.'"]');
+        self::assertSelectorExists('input[name="office_record_'.$record->getId().'[column_'.$id.']"][value="Kept value"]');
+
+        // A name freed by deleting can be used again; the old deleted column is then dropped for good.
+        $post('/staff/document-records/columns/'.$id.'/delete', ['_token' => $token]);
+        self::assertResponseIsSuccessful();
+        $post('/staff/document-records/columns/new', ['office_document_column' => ['label' => 'Description', 'type' => 'text', 'after' => 'status', 'options' => '[]', 'count' => '1', '_token' => $token]]);
+        self::assertResponseStatusCodeSame(201);
+        $post('/staff/document-records/columns/'.$id.'/restore', ['_token' => $token]);
+        self::assertResponseStatusCodeSame(404);
+
+        $this->client->request('GET', '/staff/documents');
+        self::assertSelectorExists('button.sheet-undo[data-restore-url]');
+    }
+
+    public function testNewestRowIsListedFirstAfterTheBlankEntryRow(): void
+    {
+        foreach (['First entry', 'Second entry'] as $particular) {
+            $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+            $form = $crawler->filter('form[name="office_record_new"]')->form(['office_record_new[particular]' => $particular, 'office_record_new[receivedAt]' => '2026-10-20', 'office_record_new[status]' => $this->statusId('pending')]);
+            $form['office_record_new[campus]']->select($form['office_record_new[campus]']->availableOptionValues()[1]);
+            $this->client->submit($form, [], ['HTTP_ACCEPT' => 'application/json']);
+            self::assertResponseIsSuccessful();
+        }
+        $crawler = $this->client->request('GET', '/staff/documents', server: ['HTTP_ACCEPT' => 'text/html']);
+        $rows = $crawler->filter('.office-document-table tbody tr[data-document-sheet-row]');
+        self::assertSame('true', $rows->eq(0)->attr('data-new'), 'The blank entry row sits on top.');
+        $order = $rows->reduce(static fn ($row) => 'false' === $row->attr('data-new'))->each(static fn ($row) => $row->filter('textarea')->text());
+        self::assertSame(['Second entry', 'First entry'], $order);
+    }
+
     public function testColumnNamesAreValidatedProtectedAndScopedToTheOffice(): void
     {
         foreach (['', str_repeat('x', 81)] as $label) {
@@ -521,9 +718,14 @@ class OfficeDocumentRecordControllerTest extends WebTestCase
 
     private function switchProfile(string $name): void
     {
-        $this->client->request('GET', '/vpsas', server: ['HTTP_ACCEPT' => 'text/html']);
-        $this->client->submitForm($name);
-        self::assertResponseRedirects('/vpsas/profile', 303);
+        // Profiles are switched from the Profile page; switching to the active profile is a no-op.
+        $this->client->request('GET', '/vpsas/profile', server: ['HTTP_ACCEPT' => 'text/html']);
+        foreach (\App\Enum\OfficeProfile::cases() as $profile) {
+            if ($profile->label() === $name && $this->client->getCrawler()->selectButton($profile->displayName())->count()) {
+                $this->client->submitForm($profile->displayName());
+                self::assertResponseRedirects('/vpsas/profile', 303);
+            }
+        }
     }
 
     private function login(string $email): User

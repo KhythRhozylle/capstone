@@ -28,7 +28,7 @@ class DocumentRequestType extends AbstractType
                 'query_builder' => static fn (SasUnitRepository $repo) => $repo->createQueryBuilder('u')
                     ->andWhere('u.code IN (:officeCodes)')
                     ->setParameter('officeCodes', array_keys($officeNames))
-                    ->orderBy('u.name', 'ASC'),
+                    ->orderBy('u.name', \SortDirection::Ascending),
                 'label' => 'Issuing SAS unit',
             ])
             ->add('documentType', DocumentTypeSuggestionType::class, ['property_path' => 'documentTypeName'])

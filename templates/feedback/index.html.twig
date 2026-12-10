@@ -1,0 +1,24 @@
+{% extends 'layouts/portal.html.twig' %}
+{% block title %}Feedback{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div><h1>Feedback</h1><p class="page-description">Tell the SAS offices how they served you. Your ratings help each office improve.</p></div>
+    <a class="btn" href="{{ path('portal_feedback_new') }}">Give feedback</a>
+</div>
+<section class="panel">
+    <div class="panel-header"><div><p class="panel-kicker">Sent by you</p><h2 class="panel-title">My feedback</h2></div></div>
+    {% for entry in sent %}
+        <article class="sent-feedback">
+            <header>
+                <strong>{{ entry.unit.name }}</strong>
+                <span class="sub">{{ entry.kind.value == 'general' ? 'Office service' : 'About your ' ~ entry.kind.label }} · {{ entry.createdAt|date('M j, Y', 'Asia/Manila') }} · {{ entry.anonymous ? 'Sent anonymously' : 'Sent with your name' }}</span>
+                <span class="satisfaction-score">{{ entry.hasAnswers ? entry.score|number_format(2) : entry.rating }} / 5 · {{ adjectival_rating(entry.score) }}</span>
+            </header>
+            {% include 'feedback/_answers.html.twig' with {feedback: entry} only %}
+            {% if entry.comment %}<p class="feedback-comment">&ldquo;{{ entry.comment }}&rdquo;</p>{% endif %}
+        </article>
+    {% else %}
+        <div class="empty-state"><strong>No feedback sent yet</strong><p>Rate an SAS office’s service with <a href="{{ path('portal_feedback_new') }}">Give feedback</a>.</p></div>
+    {% endfor %}
+</section>
+{% endblock %}

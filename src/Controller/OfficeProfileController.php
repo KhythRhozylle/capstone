@@ -2,13 +2,15 @@
 
 namespace App\Controller;
 
-use App\Entity\OfficeActivity;
 use App\Dto\ActivityQuery;
 use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use App\Entity\User;
 use App\Enum\OfficeProfile;
+use App\Form\OfficeProfileDetailsType;
 use App\Form\OfficeProfilePhotoType;
+use App\Twig\OfficeProfileExtension;
 use App\Form\OfficeProfileSwitchType;
+use App\Service\ActivityLogs;
 use App\Service\OfficeProfileContext;
 use App\Service\OfficeProfilePhotoStorage;
 use Doctrine\ORM\EntityManagerInterface;
@@ -47,7 +49,26 @@ class OfficeProfileController extends AbstractController
             }
         }
 
-        return $this->render('office-profile-panel' === $request->headers->get('Turbo-Frame') ? 'vpsas/_profile_frame.html.twig' : 'vpsas/profile.html.twig', ['form' => $form, 'selected' => $profile], new Response(status: $form->isSubmitted() ? 422 : 200));
+        return $this->renderProfile($request, $user, $profile, $form, null, $form->isSubmitted() ? 422 : 200);
+    }
+
+    #[Route('/details', name: 'vpsas_profile_details', methods: ['POST'])]
+    public function details(Request $request, #[CurrentUser] User $user, EntityManagerInterface $manager): Response
+    {
+        $this->denyAccessUnlessGrantedAccount($user);
+        $profile = $this->profiles->current($user);
+        $form = $this->detailsForm($user, $profile);
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            $data = $form->getData();
+            $user->setProfileDetails($profile->value, trim($data['name']), trim($data['email']), trim($data['phone']));
+            $manager->flush();
+            $this->addFlash('success', 'Profile details updated.');
+
+            return $this->redirectToRoute('vpsas_profile', status: Response::HTTP_SEE_OTHER);
+        }
+
+        return $this->renderProfile($request, $user, $profile, null, $form, 422);
     }
 
     #[Route('/switch', name: 'vpsas_profile_switch', methods: ['POST'])]
@@ -65,11 +86,18 @@ class OfficeProfileController extends AbstractController
     }
 
     #[Route('/activity', name: 'vpsas_profile_activity', methods: ['GET'])]
-    public function activity(Request $request, #[CurrentUser] User $user, EntityManagerInterface $manager, #[MapQueryString] ActivityQuery $query = new ActivityQuery()): Response
+    public function activity(Request $request, #[CurrentUser] User $user, ActivityLogs $logs, #[MapQueryString(validationFailedStatusCode: Response::HTTP_UNPROCESSABLE_ENTITY)] ActivityQuery $query = new ActivityQuery()): Response
     {
         $this->denyAccessUnlessGrantedAccount($user);
+        // One list of everything this account may see: its own actions, the VPSAS office's documents and, for
+        // administrators, user management and security events.
+        $result = $logs->combined($user, $query->page);
+        $data = ['activities' => $result['items'], 'page' => $result['page'], 'pages' => $result['pages']];
+        if ('office-profile-panel' === $request->headers->get('Turbo-Frame')) {
+            return $this->render('vpsas/_profile_activity_frame.html.twig', $data);
+        }
 
-        return $this->render('office-profile-panel' === $request->headers->get('Turbo-Frame') ? 'vpsas/_profile_activity_frame.html.twig' : 'vpsas/profile_activity.html.twig', ['activities' => $manager->getRepository(OfficeActivity::class)->findBy(['accountId' => $user->getId()], ['id' => 'DESC'], 50, ($query->page - 1) * 50), 'page' => $query->page, 'pages' => max(1, (int) ceil($manager->getRepository(OfficeActivity::class)->count(['accountId' => $user->getId()]) / 50))]);
+        return $this->render('vpsas/profile_activity.html.twig', $data, new Response(headers: ['Cache-Control' => 'private, no-store']));
     }
 
     #[Route('/menu', name: 'vpsas_profile_menu', methods: ['GET'])]
@@ -78,6 +106,19 @@ class OfficeProfileController extends AbstractController
         $this->denyAccessUnlessGrantedAccount($user);
 
         return $this->render('vpsas/_profile_menu_frame.html.twig');
+    }
+
+    private function detailsForm(User $user, OfficeProfile $profile): \Symfony\Component\Form\FormInterface
+    {
+        return $this->createForm(OfficeProfileDetailsType::class, OfficeProfileExtension::details($user, $profile), ['action' => $this->generateUrl('vpsas_profile_details'), 'csrf_token_id' => 'office_details_'.$user->getId().'_'.$profile->value]);
+    }
+
+    private function renderProfile(Request $request, User $user, OfficeProfile $profile, ?\Symfony\Component\Form\FormInterface $photoForm, ?\Symfony\Component\Form\FormInterface $detailsForm, int $status): Response
+    {
+        $photoForm ??= $this->createForm(OfficeProfilePhotoType::class, null, ['action' => $this->generateUrl('vpsas_profile'), 'csrf_token_id' => 'office_photo_'.$user->getId().'_'.$profile->value]);
+        $detailsForm ??= $this->detailsForm($user, $profile);
+
+        return $this->render('office-profile-panel' === $request->headers->get('Turbo-Frame') ? 'vpsas/_profile_frame.html.twig' : 'vpsas/profile.html.twig', ['form' => $photoForm, 'details_form' => $detailsForm, 'selected' => $profile], new Response(status: $status));
     }
 
     private function denyAccessUnlessGrantedAccount(User $user): void

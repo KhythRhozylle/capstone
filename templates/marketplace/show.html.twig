@@ -2,6 +2,19 @@
 {% block title %}{{ product.name }} · Marketplace{% endblock %}
 {% block content %}
 <div class="page-header"><div><h1>{{ product.name }}</h1><p class="page-description"><a href="{{ path('marketplace_index') }}">Enterprise Marketplace</a> / {{ product.category.label }}</p></div><a class="btn btn-outline" href="{{ path('marketplace_index') }}">Back to marketplace</a></div>
+{% if not product.approved %}
+<section class="panel marketplace-approval-notice marketplace-approval-{{ product.status.value }}" role="status">
+    {% include 'marketplace/_status.html.twig' with {product: product} only %}
+    {% if product.status.value == 'rejected' %}
+        <p><strong>This listing was not approved{% if product.reviewedAt %} on {{ product.reviewedAt|date('F j, Y', 'Asia/Manila') }}{% endif %}.</strong> It is hidden from the marketplace.</p>
+        <p class="marketplace-rejection-reason"><span>Reason:</span> {{ product.rejectionReason }}</p>
+        {% if is_granted('MARKETPLACE_MANAGE', product) %}<p>Edit the listing to address the reason and it will be sent for approval again.</p>{% endif %}
+    {% else %}
+        <p><strong>Awaiting approval.</strong> This listing is hidden from the marketplace until the Head of Student Enterprise Development approves it.</p>
+    {% endif %}
+    {% if is_granted('MARKETPLACE_REVIEW', product) and product.pending %}<a class="btn btn-sm" href="{{ path('marketplace_review_show', {id: product.id}) }}">Review this listing</a>{% endif %}
+</section>
+{% endif %}
 <div class="marketplace-product-layout">
     <section class="panel marketplace-gallery" aria-label="Product photos" data-controller="marketplace">
         {% if product.images|length %}
@@ -11,7 +24,7 @@
     </section>
     <aside class="marketplace-product-info">
         <section class="panel"><span class="badge">{{ product.category.label }}</span><p class="marketplace-detail-price">₱{{ product.price|number_format(2, '.', ',') }}</p><time class="marketplace-posted" datetime="{{ product.createdAt|date('c') }}">Posted {{ product.createdAt|date('F j, Y, g:i a', 'Asia/Manila') }}</time>
-            <div class="marketplace-detail-actions">{% if is_granted('MARKETPLACE_MANAGE', product) %}<p class="marketplace-owner-note">This is your listing.</p><div class="marketplace-owner-actions"><a class="btn" href="{{ path('marketplace_edit', {id: product.id}) }}">Edit listing</a>{% include 'marketplace/_delete.html.twig' with {product: product} only %}</div>{% else %}{% include 'marketplace/_contact.html.twig' with {product: product} only %}<p class="marketplace-contact-note">Open a private chat with the seller about this product.</p>{% endif %}</div>
+            <div class="marketplace-detail-actions">{% if is_granted('MARKETPLACE_MANAGE', product) %}<p class="marketplace-owner-note">This is your listing.</p><div class="marketplace-owner-actions"><a class="btn" href="{{ path('marketplace_edit', {id: product.id}) }}">Edit listing</a>{% include 'marketplace/_delete.html.twig' with {product: product} only %}</div>{% elseif product.approved %}{% include 'marketplace/_contact.html.twig' with {product: product} only %}<p class="marketplace-contact-note">Open a private chat with the seller about this product.</p>{% endif %}</div>
         </section>
         <section class="panel marketplace-seller-panel"><h2>Seller</h2>{% include 'marketplace/_seller.html.twig' with {seller: product.seller, large: true} only %}{% if product.seller.campus %}<p class="marketplace-campus">{{ product.seller.campus.name }}</p>{% endif %}</section>
     </aside>

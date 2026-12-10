@@ -118,3 +118,39 @@
 .marketplace-delete-fallback summary::-webkit-details-marker { display: none; }
 .marketplace-delete-fallback-panel { position: relative; width: 200px; max-width: 100%; margin-top: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; box-shadow: var(--dash-shadow); }
 .marketplace-delete-fallback-panel p { margin: 0 0 .8rem; font-size: .8rem; color: var(--navy); overflow-wrap: anywhere; }
+
+/* Product approval status, shown to sellers on their own pending or rejected listings. */
+.marketplace-page .marketplace-status { align-self: flex-start; margin-bottom: .55rem; font-size: .7rem; font-weight: 600; }
+.marketplace-page .marketplace-status-pending { background: #fff3c4; color: #735909; }
+.marketplace-page .marketplace-status-approved { background: #edf4ec; color: #426345; }
+.marketplace-page .marketplace-status-rejected { background: #fbe8e3; color: #9e3929; }
+.marketplace-page .marketplace-approval-notice { margin-bottom: 1.4rem; }
+.marketplace-page .marketplace-approval-notice p { margin: .35rem 0; font-size: .88rem; }
+.marketplace-page .marketplace-approval-rejected { border-left: 4px solid #c4553f; }
+.marketplace-page .marketplace-approval-pending { border-left: 4px solid var(--gold); }
+.marketplace-page .marketplace-rejection-reason { white-space: pre-line; overflow-wrap: anywhere; }
+.marketplace-page .marketplace-rejection-reason span { font-weight: 600; }
+/* Header actions: icon-only create button and the filter dropdown. */
+.marketplace-page .marketplace-icon-btn { display: inline-flex; align-items: center; justify-content: center; position: relative; width: 44px; height: 44px; padding: 0; }
+.marketplace-page .marketplace-icon-btn .app-icon { width: 20px; height: 20px; }
+.marketplace-page .marketplace-filter-menu { position: relative; }
+.marketplace-page .marketplace-filter-menu > summary { list-style: none; cursor: pointer; }
+.marketplace-page .marketplace-filter-menu > summary::-webkit-details-marker { display: none; }
+.marketplace-page .marketplace-filter-menu[open] > summary { background: var(--navy); border-color: var(--navy); color: #fff; }
+.marketplace-page .marketplace-filter-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #fff; }
+.marketplace-page .marketplace-filter-menu > .marketplace-filters { position: absolute; z-index: 30; top: calc(100% + .5rem); right: 0; width: min(340px, calc(100vw - 32px)); margin: 0; padding: 1.1rem; text-align: left; box-shadow: 0 18px 40px rgba(16, 33, 58, .16); }
+.marketplace-page .marketplace-filter-menu .marketplace-filter-form { grid-template-columns: 1fr 1fr; }
+.marketplace-page .marketplace-filter-menu :is(.marketplace-filter-search, .marketplace-filter-form > div:nth-child(2)) { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+    /* Anchor the dropdown to the full-width action row so it never leaves the screen. */
+    .marketplace-page .marketplace-header-actions { position: relative; }
+    .marketplace-page .marketplace-filter-menu { position: static; }
+}
+/* Product Approval section (staff workspace). */
+.marketplace-page .marketplace-review-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.2rem; }
+.marketplace-page .marketplace-review-tabs .btn[aria-current="page"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.marketplace-page .marketplace-review-thumb { display: block; width: 64px; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 8px; background: var(--cream-2); }
+.marketplace-page .marketplace-review-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.marketplace-page .marketplace-review-actions { display: grid; gap: 1.2rem; }
+.marketplace-page .marketplace-review-actions form { margin: 0; }
+.marketplace-page .marketplace-review-actions textarea { width: 100%; }

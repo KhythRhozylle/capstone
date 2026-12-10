@@ -1,0 +1,123 @@
+{% extends 'layouts/staff.html.twig' %}
+{% block title %}{{ account.fullName ?: account.email }} · User management{% endblock %}
+{% block content %}
+{% set statusTone = {active: 'account-active', inactive: 'account-inactive', suspended: 'account-suspended'} %}
+{% set sas = category == 'sas' %}
+{% set categoryLabel = {sas: 'SAS staff', employees: 'Non-SAS staff', students: 'Students'}[category] %}
+{% set profile = account.studentProfile %}
+<div class="people-header">
+    <div>
+        <h1>{{ account.fullName ?: account.email }}</h1>
+        <p class="people-sub">{% if sas %}{{ position ? position.label : 'SAS account' }}{{ unit ? ' · ' ~ unit.name }}{% elseif profile %}Student{{ profile.studentNumber ? ' · ' ~ profile.studentNumber }}{% else %}Non-SAS staff · registered their own account{% endif %}</p>
+    </div>
+    <div class="people-actions">
+        <a class="btn btn-outline" href="{{ path('admin_users', sas ? {} : {category: category}) }}">{{ categoryLabel }}</a>
+        {% if not officeAccount and (sas or account.id != app.user.id) %}<a class="people-add" href="{{ path('admin_user_edit', {id: account.id}) }}">Edit account</a>{% endif %}
+    </div>
+</div>
+
+{% if credentials %}
+    <section class="account-credentials" role="status">
+        <strong>Temporary password</strong>
+        <code>{{ credentials }}</code>
+        <p>Give this to {{ account.firstName ?: 'the account holder' }} privately. It is shown only once and must be changed at the first sign-in.</p>
+    </section>
+{% endif %}
+
+<div class="account-detail-grid">
+    <section class="people-card account-detail">
+        <h2>Account</h2>
+        <dl>
+            <dt>Email (sign-in)</dt><dd>{{ account.email }}</dd>
+            <dt>Status</dt><dd><span class="pill {{ statusTone[account.accountStatus.value] }}"><i aria-hidden="true"></i>{{ account.accountStatus.label }}</span>{% if account.statusReason %} <small class="sub">{{ account.statusReason }}</small>{% endif %}</dd>
+            <dt>Category</dt><dd>{{ categoryLabel }}</dd>
+            {% if sas %}
+            <dt>Position</dt><dd>{{ position ? position.label : '—' }}</dd>
+            <dt>Office</dt><dd>{{ unit ? unit.name : '—' }}</dd>
+            <dt>Directorate</dt><dd>{{ unit ? (unit.code == 'VPSAS' ? 'Office of the VPSAS' : unit.directorate.name) : '—' }}</dd>
+            {% endif %}
+            {% if profile %}
+            <dt>Student number</dt><dd>{{ profile.studentNumber ?: '—' }}</dd>
+            <dt>Program</dt><dd>{{ profile.program ?: '—' }}</dd>
+            <dt>College</dt><dd>{{ profile.college ?: '—' }}</dd>
+            <dt>Year level</dt><dd>{{ profile.yearLevel ?: '—' }}</dd>
+            <dt>Contact number</dt><dd>{{ profile.contactNumber ?: '—' }}</dd>
+            {% endif %}
+            <dt>Campus</dt><dd>{{ account.campus ? account.campus.name : '—' }}</dd>
+            {% if sas %}<dt>Administrator</dt><dd>{{ account.admin ? 'Yes' : 'No' }}</dd>{% endif %}
+            <dt>Password</dt><dd>{{ account.mustChangePassword ? 'Temporary (must be changed at sign-in)' : 'Set by the account holder' }}</dd>
+            <dt>{{ sas ? 'Created' : 'Registered' }}</dt><dd>{{ account.createdAt ? account.createdAt|date('M j, Y g:i A') ~ (account.createdBy ? ' by ' ~ account.createdBy) : 'Before account tracking' }}</dd>
+            <dt>Last sign-in</dt><dd>{{ account.lastLoginAt ? account.lastLoginAt|date('M j, Y g:i A') : 'Never' }}</dd>
+        </dl>
+    </section>
+
+    <section class="people-card account-actions">
+        <h2>Actions</h2>
+        {% if officeAccount %}
+            <p class="sub">This is the shared VPSAS office account used by Cesar, Dianne and Mark. It is managed from its own profile page, so it cannot be deactivated or changed here.</p>
+        {% elseif account.id == app.user.id %}
+            <p class="sub">This is your own account. Ask another administrator to change its status or password.</p>
+        {% else %}
+            <form method="post" action="{{ path('admin_user_reset_password', {id: account.id}) }}" data-turbo="false" onsubmit="return confirm('Issue a new temporary password? The current password stops working immediately.')">
+                <input type="hidden" name="_token" value="{{ csrf_token('account-reset-' ~ account.id) }}">
+                <button class="btn btn-outline" type="submit">Reset password</button>
+                <small class="sub">Issues a temporary password that must be changed at the next sign-in.</small>
+            </form>
+
+            {% if account.accountStatus.value != 'active' %}
+                <form method="post" action="{{ path('admin_user_status', {id: account.id}) }}" data-turbo="false">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account-status-' ~ account.id) }}">
+                    <input type="hidden" name="status" value="active">
+                    <button class="btn btn-primary" type="submit">Reactivate account</button>
+                </form>
+            {% endif %}
+            {% if account.accountStatus.value == 'active' %}
+                <form method="post" action="{{ path('admin_user_status', {id: account.id}) }}" data-turbo="false" onsubmit="return confirm('Deactivate this account? The person is signed out and can no longer sign in. Their records are kept.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account-status-' ~ account.id) }}">
+                    <input type="hidden" name="status" value="inactive">
+                    <label class="visually-hidden" for="deactivate-reason">Reason (optional)</label>
+                    <input id="deactivate-reason" type="text" name="reason" maxlength="255" placeholder="Reason (optional), e.g. {{ profile ? 'Graduated' : 'Retired' }}">
+                    <button class="btn btn-outline" type="submit">Deactivate</button>
+                </form>
+            {% endif %}
+            {% if account.accountStatus.value != 'suspended' %}
+                <form method="post" action="{{ path('admin_user_status', {id: account.id}) }}" data-turbo="false" onsubmit="return confirm('Suspend this account? The person is signed out immediately.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account-status-' ~ account.id) }}">
+                    <input type="hidden" name="status" value="suspended">
+                    <label class="visually-hidden" for="suspend-reason">Reason for suspension</label>
+                    <input id="suspend-reason" type="text" name="reason" maxlength="255" required placeholder="Reason for suspension (required)">
+                    <button class="btn btn-outline btn-danger" type="submit">Suspend</button>
+                </form>
+            {% endif %}
+
+            {% if canDelete %}
+                <form method="post" action="{{ path('admin_user_delete', {id: account.id}) }}" data-turbo="false" onsubmit="return confirm('Delete this unused account permanently? This cannot be undone.')">
+                    <input type="hidden" name="_token" value="{{ csrf_token('account-delete-' ~ account.id) }}">
+                    <button class="btn btn-outline btn-danger" type="submit">Delete account</button>
+                    <small class="sub">Only possible because this account has never been used.</small>
+                </form>
+            {% else %}
+                <p class="sub">This account has history, so it can be deactivated but not deleted.</p>
+            {% endif %}
+        {% endif %}
+    </section>
+</div>
+
+<section class="people-card account-recent" aria-labelledby="account-history-title">
+    <h2 id="account-history-title">Account history</h2>
+    {% if history %}
+        <ul class="account-history">
+            {% for entry in history %}
+                <li>
+                    <time datetime="{{ entry.occurredAt|date('c') }}">{{ entry.occurredAt|date('M j, Y g:i A') }}</time>
+                    <strong>{{ entry.actionLabel }}</strong>
+                    <span>{{ entry.summary }}{% for field, change in entry.changes %}{% if change[0] is not null %} · {{ field|capitalize }}: {{ change[0] ?: '—' }} → {{ change[1] ?: '—' }}{% endif %}{% endfor %}</span>
+                    <small>by {{ entry.actorName }}{{ entry.ipAddress ? ' · ' ~ entry.ipAddress }}</small>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="sub">No recorded account activity yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

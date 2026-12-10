@@ -232,7 +232,7 @@ class AnnouncementPermissionsTest extends WebTestCase
             'announcement[body]' => 'Submitted after switching profiles.',
             'announcement[scope]' => 'offices',
         ]);
-        $this->client->request('GET', '/vpsas/profile/menu');
+        $this->client->request('GET', '/vpsas/profile');
         $button = $this->client->getCrawler()->filter('button[name="office_profile_switch[profile]"][value="'.$profile.'"]');
         $this->client->submit($button->form());
         self::assertResponseStatusCodeSame(303);
@@ -381,6 +381,79 @@ class AnnouncementPermissionsTest extends WebTestCase
         self::assertSame($publication->getId(), $this->manager->find(Announcement::class, $announcement->getId())->getPublishedBy()->getId());
     }
 
+    public function testOnlyTheAuthorCanEditOrDeleteTheirAnnouncement(): void
+    {
+        $author = $this->person('sds@norsu.edu.ph', ['ROLE_SDS_DIRECTOR', 'ROLE_DIRECTOR']);
+        $other = $this->person('sws@norsu.edu.ph', ['ROLE_SWS_DIRECTOR', 'ROLE_DIRECTOR']);
+        $mine = $this->storedAnnouncement($author, 'Orientation schedule', AnnouncementScope::University);
+        $theirs = $this->storedAnnouncement($other, 'Wellness week', AnnouncementScope::University);
+        $old = $this->storedAnnouncement($author, 'Last semester notice', AnnouncementScope::University, '-30 days');
+
+        $this->client->loginUser($author);
+        $crawler = $this->client->request('GET', '/staff/announcements');
+        $cards = $crawler->filter('.announcement-card');
+        $byTitle = [];
+        foreach ($cards as $card) {
+            $card = new \Symfony\Component\DomCrawler\Crawler($card);
+            $byTitle[$card->filter('.panel-title')->text()] = $card;
+        }
+        self::assertCount(1, $byTitle['Orientation schedule']->filter('a[href="/staff/announcements/'.$mine->getId().'/edit"]'));
+        self::assertCount(1, $byTitle['Orientation schedule']->filter('form[action="/staff/announcements/'.$mine->getId().'/delete"]'));
+        self::assertCount(0, $byTitle['Wellness week']->filter('.announcement-card-actions'), 'No buttons on someone else’s announcement.');
+
+        // Edit: saved, marked as edited, and nobody is notified again.
+        $notifications = $this->manager->getRepository(Notification::class)->count([]);
+        $this->client->request('GET', '/staff/announcements/'.$mine->getId().'/edit');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'Edit announcement');
+        $this->client->submitForm('Save changes', ['announcement[title]' => 'Orientation schedule (moved to Friday)']);
+        self::assertResponseRedirects('/staff/announcements');
+        $this->manager->clear();
+        $saved = $this->manager->find(Announcement::class, $mine->getId());
+        self::assertSame('Orientation schedule (moved to Friday)', $saved->getTitle());
+        self::assertNotNull($saved->getUpdatedAt());
+        self::assertSame($notifications, $this->manager->getRepository(Notification::class)->count([]));
+        $this->client->followRedirect();
+        self::assertSelectorTextContains('.announcement-card', 'Edited');
+
+        // Someone else's announcement can be neither edited nor deleted, even by hand-made requests.
+        $this->client->request('GET', '/staff/announcements/'.$theirs->getId().'/edit');
+        self::assertResponseStatusCodeSame(403);
+        $this->client->request('POST', '/staff/announcements/'.$theirs->getId().'/delete', ['_token' => 'anything']);
+        self::assertResponseStatusCodeSame(403);
+        self::assertNotNull($this->manager->find(Announcement::class, $theirs->getId()));
+
+        // Delete from the archive returns to the archive; a forged token deletes nothing.
+        $crawler = $this->client->request('GET', '/staff/announcements/archive');
+        self::assertSelectorExists('a[aria-label="Back to announcements"][href="/staff/announcements"]');
+        $this->client->request('POST', '/staff/announcements/'.$old->getId().'/delete', ['_token' => 'forged', 'from' => 'archive']);
+        self::assertResponseStatusCodeSame(403);
+        $crawler = $this->client->request('GET', '/staff/announcements/archive');
+        $this->client->submit($crawler->filter('form[action="/staff/announcements/'.$old->getId().'/delete"]')->form());
+        self::assertResponseRedirects('/staff/announcements/archive');
+        self::assertNull($this->manager->getRepository(Announcement::class)->find($old->getId()));
+    }
+
+    public function testOnTheSharedVpsasAccountOnlyTheProfileThatPostedCanManageIt(): void
+    {
+        $vicePresident = $this->person('vpsas@norsu.edu.ph', ['ROLE_VPSAS']);
+        $this->client->loginUser($vicePresident);
+        $this->client->request('GET', '/staff/announcements/new');
+        $this->client->submitForm('Publish', ['announcement[title]' => 'From Cesar', 'announcement[body]' => 'Posted by the Vice President.', 'announcement[scope]' => 'offices']);
+        $posted = $this->manager->getRepository(Announcement::class)->findOneBy(['title' => 'From Cesar']);
+        self::assertSame('cesar', $posted->getAuthorProfile());
+        $this->client->request('GET', '/staff/announcements');
+        self::assertSelectorExists('a[href="/staff/announcements/'.$posted->getId().'/edit"]');
+
+        // Dianne, on the same account, did not post it.
+        $this->client->request('GET', '/vpsas/profile');
+        $this->client->submit($this->client->getCrawler()->filter('button[name="office_profile_switch[profile]"][value="dianne"]')->form());
+        $this->client->request('GET', '/staff/announcements');
+        self::assertSelectorNotExists('a[href="/staff/announcements/'.$posted->getId().'/edit"]');
+        $this->client->request('GET', '/staff/announcements/'.$posted->getId().'/edit');
+        self::assertResponseStatusCodeSame(403);
+    }
+
     public function testAnnouncementPagesRequireLogin(): void
     {
         foreach (['/staff/announcements', '/staff/announcements/archive', '/staff/announcements/new'] as $path) {
@@ -411,17 +484,22 @@ class AnnouncementPermissionsTest extends WebTestCase
 
     private function assertAnnouncementActions(bool $canPublish, bool $archived = false): void
     {
-        $archiveUrl = $archived ? '/staff/announcements' : '/staff/announcements/archive';
-        $archiveLabel = $archived ? 'Active announcements' : 'Announcement archive';
         self::assertSelectorCount(1, '.page-header .announcement-actions');
         $actions = $this->client->getCrawler()->filter('.page-header .announcement-actions > a');
-        self::assertSame($canPublish ? ['/staff/announcements/new', $archiveUrl] : [$archiveUrl], $actions->each(static fn ($action): string => $action->attr('href')));
+        // The archive is opened with the archive icon and left with the Back button.
+        $expected = $archived ? [] : ['/staff/announcements/archive'];
+        self::assertSame($canPublish ? ['/staff/announcements/new', ...$expected] : $expected, $actions->each(static fn ($action): string => $action->attr('href')));
         if ($canPublish) {
             self::assertSelectorTextSame('.page-header .announcement-actions > a.btn[href="/staff/announcements/new"]', 'Publish announcement');
         } else {
             self::assertSelectorNotExists('.page-header a[href="/staff/announcements/new"]');
         }
-        self::assertSelectorExists('.page-header .announcement-actions > a.topbar-icon[aria-label="'.$archiveLabel.'"][href="'.$archiveUrl.'"] svg.app-icon');
+        if ($archived) {
+            self::assertSelectorExists('.page-header .announcement-heading > a.btn-icon-only[aria-label="Back to announcements"][href="/staff/announcements"] svg.app-icon');
+        } else {
+            self::assertSelectorExists('.page-header .announcement-actions > a.topbar-icon[aria-label="Announcement archive"][href="/staff/announcements/archive"] svg.app-icon');
+            self::assertSelectorNotExists('.page-header a[aria-label="Back to announcements"]');
+        }
     }
 
     private function scopeValues(): array

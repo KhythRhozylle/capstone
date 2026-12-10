@@ -73,6 +73,7 @@ class SecurityController extends AbstractController
             $user->setPassword($passwordHasher->hashPassword($user, $plain));
 
             $entityManager->persist($profile);
+            $user->markCreated('Self-registration');
             $entityManager->persist($user);
             $entityManager->flush();
 
@@ -112,6 +113,7 @@ class SecurityController extends AbstractController
             $user->setRoles(['ROLE_EMPLOYEE']);
             $user->setPassword($passwordHasher->hashPassword($user, (string) $form->get('plainPassword')->getData()));
 
+            $user->markCreated('Self-registration');
             $entityManager->persist($user);
             $entityManager->flush();
 

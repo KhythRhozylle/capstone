@@ -6,7 +6,6 @@ use App\Entity\User;
 use App\Repository\NotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -26,8 +25,12 @@ class NotificationController extends AbstractController
     }
 
     #[Route('/notifications/count', name: 'notifications_count', methods: ['GET'])]
-    public function count(NotificationRepository $notifications, #[CurrentUser] User $user): JsonResponse
+    public function count(Request $request, NotificationRepository $notifications, #[CurrentUser] User $user): Response
     {
+        if ('text/html' === ($request->getAcceptableContentTypes()[0] ?? null)) {
+            return $this->redirectToRoute($this->isGranted('ROLE_STUDENT') ? 'portal_notifications' : 'notifications_index');
+        }
+
         return $this->json(['unreadCount' => $notifications->unreadCount($user)], headers: [
             'Cache-Control' => 'private, no-store',
         ]);

@@ -19,7 +19,6 @@ parameters:
         phones:
             - { label: 'Office of the VPSAS', number: '(035) 000-0000' }
             - { label: 'University OSAS', number: '(035) 000-0000' }
-            - { label: 'CARE Guidance & Counselling', number: '(035) 000-0000' }
 
 services:
     # default configuration for services in *this* file

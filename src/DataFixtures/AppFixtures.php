@@ -10,11 +10,10 @@ use App\Entity\User;
 use App\Enum\AnnouncementScope;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
-use App\Service\OfficialStaffAccounts;
 
 class AppFixtures extends Fixture
 {
-    public function __construct(private readonly OfficialStaffAccounts $officialStaffAccounts)
+    public function __construct(private readonly SampleSasAccounts $officialStaffAccounts)
     {
     }
 

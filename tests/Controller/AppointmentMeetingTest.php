@@ -130,7 +130,7 @@ class AppointmentMeetingTest extends WebTestCase
     public function testStaffFromAnotherUnitCannotManageTheLink(): void
     {
         [$appointment] = $this->appointment(AppointmentMode::Virtual, AppointmentStatus::Approved);
-        $staff = $this->manager->getRepository(User::class)->findOneBy(['email' => 'discipline@norsu.edu.ph']);
+        $staff = $this->manager->getRepository(User::class)->findOneBy(['email' => 'disciplineorganizations@norsu.edu.ph']);
         $this->client->loginUser($staff);
         $path = '/staff/appointments/'.$appointment->getId();
         $this->client->request('GET', $path);
@@ -145,6 +145,9 @@ class AppointmentMeetingTest extends WebTestCase
         $campus = $this->manager->getRepository(Campus::class)->findOneBy(['code' => 'MAIN']);
         $unit = $this->manager->getRepository(SasUnit::class)->findOneBy(['code' => 'OSAS']);
         $student = $this->student('meeting-student@example.test', $campus);
+        // The OSAS unit has no official account any more, so the tests provide their own staff member for it.
+        $staff = (new User())->setEmail('osas@norsu.edu.ph')->setFirstName('Osas')->setLastName('Staff')->setRoles(['ROLE_STAFF'])->setPassword('unused')->setCampus($campus)->setStaffUnit($unit);
+        $this->manager->persist($staff);
         $appointment = (new Appointment())->setStudent($student)->setCampus($campus)->setUnit($unit)->setMode($mode)->setStatus($status)->setPurpose('Virtual consultation')->setReferenceCode('APT-TEST-MEETING');
         $this->manager->persist($appointment);
         $this->manager->flush();

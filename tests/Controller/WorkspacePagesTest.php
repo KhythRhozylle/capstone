@@ -2,21 +2,60 @@
 
 namespace App\Tests\Controller;
 
+use App\DataFixtures\AppFixtures;
 use App\Entity\Appointment;
+use App\Entity\Campus;
+use App\Entity\SasUnit;
 use App\Entity\User;
 use App\Enum\AppointmentStatus;
 use App\Repository\AppointmentRepository;
 use App\Repository\UserRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Read-only HTTP coverage using the demo accounts in the existing test database.
- * No fixtures are loaded and no forms are submitted by this suite.
+ * Read-only HTTP coverage of the workspace pages. Each test runs against its own in-memory database holding the
+ * standard fixtures plus the two demo accounts below, so it does not depend on a shared MySQL test database.
  */
 class WorkspacePagesTest extends WebTestCase
 {
+    private ?string $databaseUrl = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->databaseUrl = $_ENV['DATABASE_URL'] ?? null;
+        $_ENV['DATABASE_URL'] = $_SERVER['DATABASE_URL'] = 'sqlite:///:memory:';
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        if (null === $this->databaseUrl) {
+            unset($_ENV['DATABASE_URL'], $_SERVER['DATABASE_URL']);
+        } else {
+            $_ENV['DATABASE_URL'] = $_SERVER['DATABASE_URL'] = $this->databaseUrl;
+        }
+    }
+
+    private function bootClient(): KernelBrowser
+    {
+        $client = static::createClient();
+        $client->disableReboot();
+        $manager = static::getContainer()->get(EntityManagerInterface::class);
+        (new SchemaTool($manager))->createSchema($manager->getMetadataFactory()->getAllMetadata());
+        static::getContainer()->get(AppFixtures::class)->load($manager);
+        $campus = $manager->getRepository(Campus::class)->findOneBy(['code' => 'MAIN']);
+        $manager->persist((new User())->setEmail('osas@norsu.edu.ph')->setFirstName('Osas')->setLastName('Staff')->setRoles(['ROLE_STAFF'])->setPassword('unused')->setCampus($campus)->setStaffUnit($manager->getRepository(SasUnit::class)->findOneBy(['code' => 'OSAS'])));
+        $manager->persist((new User())->setEmail('student@norsu.edu.ph')->setFirstName('Demo')->setLastName('Student')->setRoles(['ROLE_STUDENT'])->setPassword('unused')->setCampus($campus));
+        $manager->flush();
+
+        return $client;
+    }
+
     #[DataProvider('sidebarPages')]
     public function testSidebarPagesRenderTheirSharedWorkspace(string $email, string $path, ?string $expectedElement): void
     {
@@ -48,11 +87,9 @@ class WorkspacePagesTest extends WebTestCase
         yield 'staff documents' => ['osas@norsu.edu.ph', '/staff/documents', 'table.data-table'];
         yield 'staff announcements' => ['sds@norsu.edu.ph', '/staff/announcements', 'a[href="/staff/announcements/new"]'];
         yield 'student dashboard' => ['student@norsu.edu.ph', '/portal', '.metric-card'];
-        yield 'student profile' => ['student@norsu.edu.ph', '/portal/profile', 'form[method="post"]'];
         yield 'student appointments' => ['student@norsu.edu.ph', '/portal/appointments', 'table.people-table'];
         yield 'student documents' => ['student@norsu.edu.ph', '/portal/documents', 'table.data-table'];
         yield 'student announcements' => ['student@norsu.edu.ph', '/portal/announcements', null];
-        yield 'student notifications' => ['student@norsu.edu.ph', '/portal/notifications', null];
         yield 'guidance dashboard' => ['care@norsu.edu.ph', '/staff', '.metric-card'];
         yield 'guidance documents' => ['care@norsu.edu.ph', '/staff/documents', 'table.data-table'];
         yield 'VPSAS dashboard' => ['vpsas@norsu.edu.ph', '/vpsas', 'table.data-table'];
@@ -69,6 +106,7 @@ class WorkspacePagesTest extends WebTestCase
             '/staff/appointments',
             '/staff/appointments/calendar',
             '/staff/documents',
+            '/staff/document-tracking',
             '/staff/office-hours',
             '/staff/announcements',
             '/marketplace',
@@ -133,7 +171,7 @@ class WorkspacePagesTest extends WebTestCase
     #[DataProvider('protectedWorkspaces')]
     public function testAnonymousVisitorsMustSignIn(string $path): void
     {
-        $client = static::createClient();
+        $client = $this->bootClient();
         $client->request('GET', $path);
 
         self::assertResponseRedirects('http://localhost/login');
@@ -159,17 +197,43 @@ class WorkspacePagesTest extends WebTestCase
         $crawler = $client->request('GET', $path);
 
         self::assertResponseIsSuccessful();
-        $expected = 'vpsas@norsu.edu.ph' === $email
-            ? 'Welcome back, Admin!'
-            : 'Welcome, '.$user->getFullName().'!';
-        self::assertSame($expected, trim($crawler->filter('main.content h1')->text()));
+        // Everyone is greeted by first name; the shared VPSAS account uses its active office profile's.
+        $profiles = static::getContainer()->get(\App\Service\OfficeProfileContext::class);
+        $first = $profiles->supports($user) ? $profiles->current($user)->firstName() : $user->getFirstName();
+        self::assertNotSame('', $first);
+        self::assertSame('Welcome back, '.$first.'!', trim(str_replace('👋', '', $crawler->filter('main.content h1')->text())));
+        self::assertStringNotContainsString('Admin', $crawler->filter('main.content h1')->text());
+    }
+
+    public function testVpsasStaffWorkspaceLeadsBackToTheExecutiveDashboard(): void
+    {
+        $client = $this->authenticatedClient('vpsas@norsu.edu.ph');
+        $crawler = $client->request('GET', '/vpsas');
+        $client->click($crawler->selectLink('Open staff workspace')->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.page-header a[href="/staff/appointments/calendar"]');
+        $back = $client->getCrawler()->filter('.page-header a[aria-label="Back to executive dashboard"]');
+        self::assertCount(1, $back);
+        self::assertSame('', trim($back->text()), 'The back button shows only its icon.');
+        $client->click($back->link());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('h1', 'VPSAS executive dashboard');
+    }
+
+    public function testOtherStaffKeepTheCalendarShortcutOnTheirDashboard(): void
+    {
+        // Other staff have no executive dashboard, so they keep the calendar shortcut.
+        $client = $this->authenticatedClient('osas@norsu.edu.ph');
+        $crawler = $client->request('GET', '/staff');
+        self::assertCount(0, $crawler->filter('a[aria-label="Back to executive dashboard"]'));
+        self::assertSame(1, $crawler->selectLink('View calendar')->count());
     }
 
     public static function dashboardGreetings(): iterable
     {
         yield 'staff name' => ['osas@norsu.edu.ph', '/staff'];
         yield 'student name' => ['student@norsu.edu.ph', '/portal'];
-        yield 'VPSAS exception' => ['vpsas@norsu.edu.ph', '/staff'];
+        yield 'VPSAS office profile' => ['vpsas@norsu.edu.ph', '/staff'];
     }
     public function testStudentDashboardShowsOnlyAppointmentsAndDocuments(): void
     {
@@ -193,9 +257,9 @@ class WorkspacePagesTest extends WebTestCase
     }
     private function authenticatedClient(string $email): KernelBrowser
     {
-        $client = static::createClient();
+        $client = $this->bootClient();
         $user = static::getContainer()->get(UserRepository::class)->findOneBy(['email' => $email]);
-        self::assertInstanceOf(User::class, $user, 'The test database must contain the existing demo account '.$email.'.');
+        self::assertInstanceOf(User::class, $user, 'The test database must contain the demo account '.$email.'.');
         $client->loginUser($user);
 
         return $client;

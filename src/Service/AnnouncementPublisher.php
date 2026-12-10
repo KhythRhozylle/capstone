@@ -18,7 +18,36 @@ class AnnouncementPublisher
         private readonly AppNotifier $notifier,
         private readonly AnnouncementAccess $access,
         private readonly UrlGeneratorInterface $urls,
+        private readonly OfficeProfileContext $profiles,
     ) {
+    }
+
+    /** Saves the author's changes. Readers were notified when it was published, so no new notifications are sent. */
+    public function update(Announcement $announcement, User $actor): void
+    {
+        if (!$this->access->canManage($actor, $announcement)) {
+            throw new AccessDeniedException('Only the person who posted this announcement can change it.');
+        }
+        if (!$this->access->canPublishScope($actor, $announcement->getScope())) {
+            throw new AccessDeniedException('You cannot publish announcements for this audience.');
+        }
+        if (AnnouncementScope::Campus === $announcement->getScope() && null === $announcement->getCampus()) {
+            throw new \DomainException('Choose a campus for a campus announcement.');
+        }
+        if (AnnouncementScope::Campus !== $announcement->getScope()) {
+            $announcement->setCampus(null);
+        }
+        $announcement->markUpdated();
+        $this->manager->flush();
+    }
+
+    public function delete(Announcement $announcement, User $actor): void
+    {
+        if (!$this->access->canManage($actor, $announcement)) {
+            throw new AccessDeniedException('Only the person who posted this announcement can delete it.');
+        }
+        $this->manager->remove($announcement);
+        $this->manager->flush();
     }
 
     public function publish(Announcement $announcement, User $actor): void
@@ -31,6 +60,7 @@ class AnnouncementPublisher
         }
 
         $announcement->setPublishedBy($actor);
+        $announcement->setAuthorProfile($this->profiles->supports($actor) ? $this->profiles->current($actor)->value : null);
         if (AnnouncementScope::Campus !== $announcement->getScope()) {
             $announcement->setCampus(null);
         }

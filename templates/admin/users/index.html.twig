@@ -1,0 +1,145 @@
+{% extends 'layouts/staff.html.twig' %}
+{% block title %}User management{% endblock %}
+{% block content %}
+{% set statusTone = {active: 'account-active', inactive: 'account-inactive', suspended: 'account-suspended'} %}
+{% set category = query.category %}
+{% set sas = category == 'sas' %}
+{% set categoryInfo = {
+    sas: {tab: 'SAS staff', label: 'SAS accounts', sub: 'Staff of the Student Affairs and Services offices. Accounts are created and managed here.'},
+    employees: {tab: 'Non-SAS staff', label: 'Non-SAS staff', sub: 'Employees of other offices who registered their own accounts. Open one to edit details, reset the password, deactivate or delete it.'},
+    students: {tab: 'Students', label: 'Students', sub: 'Students who registered their own accounts. Open one to edit details, reset the password, deactivate or delete it.'}
+} %}
+<div class="people-header">
+    <div><h1>User management</h1><p class="people-sub">{{ categoryInfo[category].sub }}</p></div>
+    <div class="people-actions">
+        <a class="people-add" href="{{ path('admin_user_new') }}">{{ include('partials/_icon.html.twig', {name: 'plus'}) }}Add SAS account</a>
+    </div>
+</div>
+
+<nav class="account-categories" aria-label="Account categories">
+    {% for key, info in categoryInfo %}
+        <a href="{{ path('admin_users', key == 'sas' ? {} : {category: key}) }}"{% if key == category %} aria-current="page"{% endif %}>{{ info.tab }} <span class="account-category-count">{{ categories[key] }}</span></a>
+    {% endfor %}
+</nav>
+
+<section class="account-summary{{ sas ? '' : ' is-compact' }}" aria-label="Account summary">
+    {% set cards = [
+        {label: categoryInfo[category].label, value: summary.total, filter: ''},
+        {label: 'Active', value: summary.active, filter: 'active'},
+        {label: 'Inactive', value: summary.inactive, filter: 'inactive'},
+        {label: 'Suspended', value: summary.suspended, filter: 'suspended'}
+    ] %}
+    {% if sas %}{% set cards = cards|merge([{label: 'Administrators', value: summary.admins, filter: 'admin'}]) %}{% endif %}
+    {% for card in cards %}
+        <a class="account-summary-card{{ query.status == card.filter ? ' is-current' }}" href="{{ path('admin_users', {category: sas ? null : category, status: card.filter ?: null}) }}">
+            <span>{{ card.label }}</span><strong>{{ card.value }}</strong>
+        </a>
+    {% endfor %}
+</section>
+
+<form class="account-filters" method="get" action="{{ path('admin_users') }}" role="search">
+    {% if not sas %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+    <input type="search" name="q" value="{{ query.q }}" placeholder="{{ category == 'students' ? 'Search name, email or student number' : 'Search name or email' }}" aria-label="Search" maxlength="120">
+    {% if sas %}
+    <select name="directorate" aria-label="Directorate">
+        <option value="">All directorates</option>
+        <option value="VPSAS"{{ query.directorate == 'VPSAS' ? ' selected' }}>Office of the VPSAS</option>
+        {% for d in directorates %}<option value="{{ d.code }}"{{ query.directorate == d.code ? ' selected' }}>{{ d.name }}</option>{% endfor %}
+    </select>
+    <select name="office" aria-label="Office">
+        <option value="0">All offices</option>
+        {% for u in units %}<option value="{{ u.id }}"{{ query.office == u.id ? ' selected' }}>{{ u.name }}</option>{% endfor %}
+    </select>
+    <select name="position" aria-label="Position">
+        <option value="">All positions</option>
+        {% for p in positions %}<option value="{{ p.value }}"{{ query.position == p.value ? ' selected' }}>{{ p.label }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="status" aria-label="Status">
+        <option value="">Any status</option>
+        {% for value, label in (sas ? {active: 'Active', inactive: 'Inactive', suspended: 'Suspended', admin: 'Administrators'} : {active: 'Active', inactive: 'Inactive', suspended: 'Suspended'}) %}<option value="{{ value }}"{{ query.status == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="sort" aria-label="Sort by">
+        {% for value, label in {name: 'Sort: name', created: (sas ? 'Sort: newest' : 'Sort: newest registered'), last_login: 'Sort: last sign-in'} %}<option value="{{ value }}"{{ query.sort == value ? ' selected' }}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    {% if query.q or query.directorate or query.office or query.position or query.status or query.sort != 'name' %}<a class="account-filters-clear" href="{{ path('admin_users', sas ? {} : {category: category}) }}">Clear</a>{% endif %}
+</form>
+
+{% macro person(u) %}<div class="person"><span class="avatar av-{{ u.id % 5 }}" aria-hidden="true">{{ (u.firstName|slice(0, 1) ~ u.lastName|slice(0, 1))|upper ?: '?' }}</span><div><strong>{{ u.fullName ?: u.email }}{% if u.admin %} <span class="account-admin-tag">Admin</span>{% endif %}</strong><small>{{ u.email }}</small></div></div>{% endmacro %}
+{% macro date(value, empty) %}{% if value %}<span class="figure">{{ value|date('M j') }}</span> <span class="figure-unit">{{ value|date('Y') }}</span>{% else %}<span class="sub">{{ empty }}</span>{% endif %}{% endmacro %}
+{% macro signin(value) %}{% if value %}<span class="figure">{{ value|date('M j') }}</span> <span class="figure-unit">{{ value|date('Y') }}</span><small class="sub">{{ value|date('g:i A') }}</small>{% else %}<span class="sub">Never</span>{% endif %}{% endmacro %}
+
+<section class="people-card" aria-label="{{ categoryInfo[category].label }}">
+    <table class="people-table account-table">
+        {% if sas %}
+        <thead><tr><th scope="col">Name</th><th scope="col">Position</th><th scope="col">Office · Directorate</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Last sign-in</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        {% for row in rows %}{% set u = row.user %}
+            <tr>
+                <td>{{ _self.person(u) }}</td>
+                <td><span class="people-text">{{ row.position ? row.position.label : '—' }}</span></td>
+                <td>{{ row.unit ? row.unit.name : '—' }}<small class="sub">{{ row.directorate == 'VPSAS' ? 'Office of the VPSAS' : (row.unit ? row.unit.directorate.name : '') }}</small></td>
+                <td><span class="pill {{ statusTone[u.accountStatus.value] }}"><i aria-hidden="true"></i>{{ u.accountStatus.label }}</span>{% if u.mustChangePassword %}<small class="sub">Temporary password</small>{% endif %}</td>
+                <td>{{ _self.date(u.createdAt, 'Before tracking') }}</td>
+                <td>{{ _self.signin(u.lastLoginAt) }}</td>
+                <td><a class="people-edit" href="{{ path('admin_user_show', {id: u.id}) }}">{{ include('partials/_icon.html.twig', {name: 'profile'}) }}Open</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        {% elseif category == 'students' %}
+        <thead><tr><th scope="col">Name</th><th scope="col">Student no.</th><th scope="col">Program · College</th><th scope="col">Year</th><th scope="col">Campus</th><th scope="col">Status</th><th scope="col">Registered</th><th scope="col">Last sign-in</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        {% for row in rows %}{% set u = row.user %}{% set p = u.studentProfile %}
+            <tr>
+                <td>{{ _self.person(u) }}</td>
+                <td><span class="people-text">{{ p and p.studentNumber ? p.studentNumber : '—' }}</span></td>
+                <td>{{ p and p.program ? p.program : '—' }}<small class="sub">{{ p ? p.college }}</small></td>
+                <td>{{ p and p.yearLevel ? p.yearLevel : '—' }}</td>
+                <td>{{ u.campus ? u.campus.name : '—' }}</td>
+                <td><span class="pill {{ statusTone[u.accountStatus.value] }}"><i aria-hidden="true"></i>{{ u.accountStatus.label }}</span></td>
+                <td>{{ _self.date(u.createdAt, 'Before tracking') }}</td>
+                <td>{{ _self.signin(u.lastLoginAt) }}</td>
+                <td><a class="people-edit" href="{{ path('admin_user_show', {id: u.id}) }}">{{ include('partials/_icon.html.twig', {name: 'profile'}) }}Open</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        {% else %}
+        <thead><tr><th scope="col">Name</th><th scope="col">Campus</th><th scope="col">Status</th><th scope="col">Registered</th><th scope="col">Last sign-in</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        {% for row in rows %}{% set u = row.user %}
+            <tr>
+                <td>{{ _self.person(u) }}</td>
+                <td>{{ u.campus ? u.campus.name : '—' }}</td>
+                <td><span class="pill {{ statusTone[u.accountStatus.value] }}"><i aria-hidden="true"></i>{{ u.accountStatus.label }}</span></td>
+                <td>{{ _self.date(u.createdAt, 'Before tracking') }}</td>
+                <td>{{ _self.signin(u.lastLoginAt) }}</td>
+                <td><a class="people-edit" href="{{ path('admin_user_show', {id: u.id}) }}">{{ include('partials/_icon.html.twig', {name: 'profile'}) }}Open</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+        {% endif %}
+    </table>
+    {% if not rows %}
+        <div class="empty-state"><strong>No accounts match</strong><p>{{ sas ? 'Change the search or filters, or add an SAS account.' : 'Change the search or filters.' }}</p></div>
+    {% endif %}
+    {% if pages > 1 %}
+        <nav class="people-pages" aria-label="Account pages">
+            {% for p in 1..pages %}<a class="{{ p == page ? 'is-active' }}" href="{{ path('admin_users', {category: sas ? null : category, q: query.q, directorate: query.directorate, office: query.office, position: query.position, status: query.status, sort: query.sort, page: p}) }}"{% if p == page %} aria-current="page"{% endif %}>{{ p }}</a>{% endfor %}
+        </nav>
+    {% endif %}
+</section>
+
+<section class="people-card account-recent" aria-labelledby="account-recent-title">
+    <h2 id="account-recent-title">Recent account activity</h2>
+    {% if recent %}
+        <ul class="account-history">
+            {% for entry in recent %}
+                <li><time datetime="{{ entry.occurredAt|date('c') }}">{{ entry.occurredAt|date('M j, g:i A') }}</time><strong>{{ entry.actionLabel }}</strong><span>{{ entry.targetLabel }} — {{ entry.summary }}</span><small>by {{ entry.actorName }}</small></li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="sub">No account activity yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

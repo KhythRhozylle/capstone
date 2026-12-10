@@ -24,7 +24,7 @@ class SasUnitRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('u')
             ->andWhere('u.handlesAppointments = true')
-            ->orderBy('u.name', 'ASC')
+            ->orderBy('u.name', \SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

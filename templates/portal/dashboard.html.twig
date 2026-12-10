@@ -2,7 +2,7 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="page-header">
-    <div><h1>{% if app.user.email|lower == 'vpsas@norsu.edu.ph' %}Welcome back, Admin!{% else %}Welcome, {{ app.user.fullName }}!{% endif %} <span class="wave" aria-hidden="true">&#128075;</span></h1><p class="page-description">{{ app.user.campus ? app.user.campus.name : 'Your student workspace' }} &middot; {{ unreadCount }} unread notification{{ unreadCount == 1 ? '' : 's' }}</p></div>
+    <div><h1>Welcome back, {{ greeting_name(app.user) }}! <span class="wave" aria-hidden="true">&#128075;</span></h1><p class="page-description">{{ app.user.campus ? app.user.campus.name : 'Your student workspace' }} &middot; {{ unreadCount }} unread notification{{ unreadCount == 1 ? '' : 's' }}</p></div>
     <a class="btn btn-sm" href="{{ path('portal_appointment_officials') }}">{{ include('partials/_icon.html.twig', {name: 'calendar'}) }}Book appointment</a>
 </div>
 {% set events = [] %}

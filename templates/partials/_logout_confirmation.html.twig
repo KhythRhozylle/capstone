@@ -1,5 +1,5 @@
-<div data-controller="logout-confirmation" data-action="turbo:before-cache@document->logout-confirmation#close">
-    <button class="topbar-icon" type="button" aria-label="Sign out" title="Sign out" aria-haspopup="dialog" data-action="logout-confirmation#open">{% include 'partials/_icon.html.twig' with {name: 'logout'} only %}</button>
+<div class="logout-menu-item" data-controller="logout-confirmation" data-action="turbo:before-cache@document->logout-confirmation#close">
+    <button type="button" aria-haspopup="dialog" data-action="logout-confirmation#open"><span class="menu-icon">{% include 'partials/_icon.html.twig' with {name: 'logout'} only %}</span><span class="menu-label">Log Out</span></button>
     <dialog class="logout-confirmation" aria-labelledby="logout-confirmation-title" data-logout-confirmation-target="dialog">
         <h2 id="logout-confirmation-title">Are you sure you want to log out?</h2>
         <div class="logout-confirmation-actions">

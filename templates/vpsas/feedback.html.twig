@@ -1,8 +1,95 @@
 {% extends office_profile(app.user) ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig' %}
-{% block title %}Feedbacks{% endblock %}
+{% block title %}Feedback{% endblock %}
 {% block content %}
-<h1>Feedbacks</h1><p>{{ summary.responses }} responses{% if summary.average is not null %} · Average {{ summary.average|number_format(2) }} / 5{% endif %}</p>
-<section class="panel table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Student</th><th>Unit</th><th>Rating</th><th>Feedback</th></tr></thead><tbody>
-{% for entry in feedbacks %}<tr><td>{{ entry.createdAt|date('M j, Y g:i A', 'Asia/Manila') }}</td><td>{{ entry.student.fullName }}</td><td>{{ entry.unit.name }}</td><td>{{ entry.rating }} / 5</td><td>{{ entry.comment|default('No comment') }}</td></tr>{% else %}<tr><td colspan="5">No feedback received yet.</td></tr>{% endfor %}
-</tbody></table></section>
+{% macro score(value) %}{{ value is null ? '—' : value|number_format(2) }}{% endmacro %}
+{% macro bar(value) %}<span class="satisfaction-bar" aria-hidden="true"><i style="width: {{ value is null ? 0 : (value / 5 * 100)|round(1) }}%"></i></span>{% endmacro %}
+<div class="people-header">
+    <div>
+        <h1>Feedback</h1>
+        <p class="people-sub">Client satisfaction feedback from students and university staff outside SAS, rated 1 (very poor) to 5 (excellent). Ratings are calculated automatically per office and per question.</p>
+    </div>
+</div>
+
+<form class="account-filters" method="get" action="{{ path(feedbackRoute) }}" role="search">
+    {% if units|length > 1 %}
+    <select name="office" aria-label="Office">
+        <option value="0">All offices</option>
+        {% for u in units %}<option value="{{ u.id }}"{{ query.office == u.id ? ' selected' }}>{{ u.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <label class="activity-date">From <input type="date" name="from" value="{{ query.from }}"></label>
+    <label class="activity-date">To <input type="date" name="to" value="{{ query.to }}"></label>
+    <button class="btn btn-sm" type="submit">Apply</button>
+    {% if query.office or query.from or query.to %}<a class="account-filters-clear" href="{{ path(feedbackRoute) }}">Clear</a>{% endif %}
+</form>
+
+<section class="account-summary satisfaction-summary" aria-label="Satisfaction summary">
+    <div class="account-summary-card is-current"><span>Overall satisfaction</span><strong>{{ _self.score(stats.average) }}<small> / 5</small></strong><span>{{ stats.rating }}</span></div>
+    <div class="account-summary-card"><span>Responses</span><strong>{{ stats.responses }}</strong></div>
+    <div class="account-summary-card"><span>From students</span><strong>{{ stats.respondents.student }}</strong></div>
+    <div class="account-summary-card"><span>From university staff</span><strong>{{ stats.respondents.employee }}</strong></div>
+</section>
+
+<div class="satisfaction-grid">
+    <section class="people-card" aria-labelledby="question-stats">
+        <h2 id="question-stats">Average per question</h2>
+        <ul class="satisfaction-stats">
+            {% for row in stats.questions %}
+                <li><span class="satisfaction-stat-label" title="{{ row.question.label }}">{{ row.question.short }}</span>{{ _self.bar(row.average) }}<strong>{{ _self.score(row.average) }}</strong><small>{{ row.rating }}</small></li>
+            {% endfor %}
+        </ul>
+    </section>
+    <section class="people-card" aria-labelledby="distribution-stats">
+        <h2 id="distribution-stats">Distribution of ratings</h2>
+        <ul class="satisfaction-stats">
+            {% for value, count in stats.distribution %}
+                <li><span class="satisfaction-stat-label">{{ value }} – {{ scale[value] }}</span><span class="satisfaction-bar" aria-hidden="true"><i style="width: {{ stats.responses ? (count / stats.responses * 100)|round(1) : 0 }}%"></i></span><strong>{{ count }}</strong><small>{{ stats.responses ? (count / stats.responses * 100)|round ~ '%' : '0%' }}</small></li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+
+<section class="people-card" aria-labelledby="office-stats">
+    <h2 id="office-stats">Satisfaction per office</h2>
+    {% if stats.offices %}
+    <div class="satisfaction-offices">
+        {% for office in stats.offices %}
+            <article class="satisfaction-office">
+                <header>
+                    <strong>{{ office.unit.name }}</strong>
+                    <span class="satisfaction-score">{{ _self.score(office.average) }} / 5 · {{ office.rating }}</span>
+                    <small class="sub">{{ office.responses }} {{ office.responses == 1 ? 'response' : 'responses' }}</small>
+                </header>
+                <ul class="satisfaction-stats is-compact">
+                    {% for question in questions %}
+                        <li><span class="satisfaction-stat-label">{{ question.short }}</span>{{ _self.bar(office.questions[question.value]) }}<strong>{{ _self.score(office.questions[question.value]) }}</strong></li>
+                    {% endfor %}
+                </ul>
+            </article>
+        {% endfor %}
+    </div>
+    {% else %}
+        <p class="sub">No ratings yet for the selected offices and period.</p>
+    {% endif %}
+</section>
+
+<section class="people-card" aria-labelledby="responses-title">
+    <h2 id="responses-title">Responses</h2>
+    <div class="table-scroll">
+    <table class="people-table"><thead><tr><th>Date</th><th>Respondent</th><th>Office</th><th>About</th><th>Score</th><th>Feedback</th></tr></thead><tbody>
+    {% for entry in feedbacks %}
+        <tr>
+            <td>{{ entry.createdAt|date('M j, Y g:i A', 'Asia/Manila') }}</td>
+            <td>{% if entry.anonymous %}<em class="feedback-anonymous">Anonymous</em>{% else %}{{ entry.respondentName }}{% endif %}<small class="sub">{{ entry.respondentLabel }}</small></td>
+            <td>{{ entry.unit.name }}</td>
+            <td>{{ entry.kind.value == 'general' ? 'Office service' : entry.kind.label|capitalize }}</td>
+            <td><strong>{{ entry.hasAnswers ? entry.score|number_format(2) : entry.rating }} / 5</strong><small class="sub">{{ adjectival_rating(entry.score) }}</small></td>
+            <td>{{ entry.comment|default('No comment') }}{% if entry.hasAnswers %}<details class="satisfaction-details"><summary>Answers</summary>{% include 'feedback/_answers.html.twig' with {feedback: entry} only %}</details>{% endif %}</td>
+        </tr>
+    {% else %}
+        <tr><td colspan="6">No feedback received yet.</td></tr>
+    {% endfor %}
+    </tbody></table>
+    </div>
+</section>
 {% endblock %}

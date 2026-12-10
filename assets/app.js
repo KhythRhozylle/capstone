@@ -1,3 +1,4 @@
+import './controllers/csrf_protection_controller.js';
 import './browser_session.js';
 import './submission_guard.js';
 import './stimulus_bootstrap.js';
@@ -12,5 +13,6 @@ import './styles/app.css';
 import './styles/workspace.css';
 import './styles/dashboard.css';
 import './styles/marketplace.css';
+import './styles/density.css';
 
 console.log('This log comes from assets/app.js - welcome to AssetMapper! 🎉');

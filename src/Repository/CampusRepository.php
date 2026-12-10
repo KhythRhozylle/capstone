@@ -17,7 +17,7 @@ class CampusRepository extends ServiceEntityRepository
     /** @return list<Campus> */
     public function alphabetical(): array
     {
-        return $this->createQueryBuilder('c')->orderBy('c.name', 'ASC')->getQuery()->getResult();
+        return $this->createQueryBuilder('c')->orderBy('c.name', \SortDirection::Ascending)->getQuery()->getResult();
     }
 
     public function nameTaken(string $name, ?int $exceptId = null): bool

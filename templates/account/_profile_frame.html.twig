@@ -1,4 +1,5 @@
 <turbo-frame id="office-profile-panel" aria-live="polite">
+    <a class="office-profile-back" aria-label="Back to account menu" title="Back to account menu" href="{{ path('account_profile_menu') }}" data-office-profile-back>{% include 'partials/_icon.html.twig' with {name: 'arrow', class: 'app-icon back-icon'} only %}</a>
     {% if saved|default(false) %}<p class="account-profile-saved" role="status">Profile updated.</p>{% endif %}
     {% include 'account/_profile_card.html.twig' %}
     <turbo-stream action="update" target="account-profile-avatar"><template>{% if app.user.profilePhoto('account') %}<img src="{{ asset('uploads/profile-photos/' ~ app.user.profilePhoto('account')) }}" alt="">{% else %}{{ app.user.firstName|slice(0, 1)|upper }}{{ app.user.lastName|slice(0, 1)|upper }}{% endif %}</template></turbo-stream>

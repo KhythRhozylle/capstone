@@ -1,0 +1,61 @@
+{% extends 'layouts/staff.html.twig' %}
+{% block title %}Review · {{ product.name }}{% endblock %}
+{% block body_class %}{{ parent() }} marketplace-page{% endblock %}
+{% block content %}
+{% set seller = product.seller %}
+<div class="page-header">
+    <div><h1>{{ product.name }}</h1><p class="page-description"><a href="{{ path('marketplace_review_index', {status: product.status.value}) }}">Product approvals</a> / {{ product.status.label }}</p></div>
+    <a class="btn btn-outline" href="{{ path('marketplace_review_index') }}">Back to approvals</a>
+</div>
+<div class="marketplace-product-layout">
+    <section class="panel marketplace-gallery" aria-label="Product photos" data-controller="marketplace">
+        {% if product.images|length %}
+            <div class="marketplace-main-image"><img src="{{ path('marketplace_image', {id: product.id, filename: product.images|first}) }}" alt="{{ product.name }}, photo 1" width="900" height="675" data-marketplace-target="mainImage"></div>
+            {% if product.images|length > 1 %}<div class="marketplace-thumbnails" aria-label="Choose a product photo">{% for filename in product.images %}<a href="{{ path('marketplace_image', {id: product.id, filename: filename}) }}" class="marketplace-thumbnail{{ loop.first ? ' is-selected' : '' }}" aria-label="View photo {{ loop.index }} of {{ product.name }}" data-marketplace-target="thumbnail" data-action="marketplace#selectImage" data-image-alt="{{ product.name }}, photo {{ loop.index }}"{% if loop.first %} aria-current="true"{% endif %}><img src="{{ path('marketplace_image', {id: product.id, filename: filename}) }}" alt="" width="112" height="84" loading="lazy"></a>{% endfor %}</div>{% endif %}
+        {% else %}<div class="marketplace-image-placeholder marketplace-main-placeholder">{% include 'partials/_icon.html.twig' with {name: 'marketplace'} only %}<span>No product photo</span></div>{% endif %}
+    </section>
+    <aside class="marketplace-product-info">
+        <section class="panel">
+            {% include 'marketplace/_status.html.twig' with {product: product} only %}
+            <dl class="detail-grid">
+                <dt>Price</dt><dd>₱{{ product.price|number_format(2, '.', ',') }}</dd>
+                <dt>Category</dt><dd>{{ product.category.label }}</dd>
+                <dt>First posted</dt><dd>{{ product.createdAt|date('M j, Y g:i A', 'Asia/Manila') }}</dd>
+                <dt>Last submitted</dt><dd>{{ product.updatedAt|date('M j, Y g:i A', 'Asia/Manila') }}</dd>
+                {% if product.reviewedAt %}<dt>Reviewed</dt><dd>{{ product.reviewedAt|date('M j, Y g:i A', 'Asia/Manila') }}{% if product.reviewedBy %}<small class="table-subtext">by {{ product.reviewedBy.fullName }}</small>{% endif %}</dd>{% endif %}
+                {% if product.rejectionReason %}<dt>Rejection reason</dt><dd class="marketplace-rejection-reason">{{ product.rejectionReason }}</dd>{% endif %}
+            </dl>
+        </section>
+        <section class="panel marketplace-seller-panel">
+            <h2>Seller</h2>
+            {% include 'marketplace/_seller.html.twig' with {seller: seller, large: true} only %}
+            <dl class="detail-grid">
+                <dt>Email</dt><dd>{{ seller.email }}</dd>
+                <dt>Account</dt><dd>{{ seller.roleLabel }}</dd>
+                {% if seller.campus %}<dt>Campus</dt><dd>{{ seller.campus.name }}</dd>{% endif %}
+            </dl>
+        </section>
+        {% if product.pending %}
+        <section class="panel marketplace-review-actions" aria-label="Approval decision">
+            <h2>Decision</h2>
+            {% if is_granted('MARKETPLACE_REVIEW', product) %}
+                <form method="post" action="{{ path('marketplace_review_approve', {id: product.id}) }}" class="marketplace-approve-form">
+                    <input type="hidden" name="_token" value="{{ csrf_token('marketplace-approve-' ~ product.id) }}">
+                    <input type="hidden" name="version" value="{{ version }}">
+                    <button class="btn" type="submit">Approve product</button>
+                    <p class="marketplace-form-note">The product appears in the marketplace immediately and the seller is notified.</p>
+                </form>
+                {{ form_start(rejection, {attr: {class: 'stack-form marketplace-reject-form'}}) }}
+                    {{ form_errors(rejection) }}
+                    {{ form_row(rejection.reason) }}
+                    <button class="btn btn-outline btn-danger" type="submit">Reject product</button>
+                {{ form_end(rejection) }}
+            {% else %}
+                <p class="marketplace-form-note">You cannot approve or reject your own product listing.</p>
+            {% endif %}
+        </section>
+        {% endif %}
+    </aside>
+    <section class="panel marketplace-description"><h2>Product description</h2><div class="marketplace-description-text">{{ product.description }}</div></section>
+</div>
+{% endblock %}

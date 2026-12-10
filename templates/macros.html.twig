@@ -36,6 +36,7 @@
 
 {# Soft pill with a dot, as used by the people-style lists. #}
 {% macro status_pill(value, label) %}
-    {% set tone = {approved: 'ok', checked_in: 'ok', completed: 'ok', pending: 'warn', rescheduled: 'warn', rejected: 'bad', cancelled: 'bad', no_show: 'bad'}[value]|default('info') %}
+    {# Appointment and document request statuses share one colour scheme. #}
+    {% set tone = {approved: 'ok', checked_in: 'ok', completed: 'ok', ready: 'ok', released: 'ok', resolved: 'ok', pending: 'warn', rescheduled: 'warn', submitted: 'warn', rejected: 'bad', cancelled: 'bad', no_show: 'bad'}[value]|default('info') %}
     <span class="pill pill-{{ tone }}"><i aria-hidden="true"></i>{{ label }}</span>
 {% endmacro %}

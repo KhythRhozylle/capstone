@@ -54,15 +54,13 @@
                 <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
                 <span>{{ sas_contact.address }}</span>
             </p>
-            {% for phone in sas_contact.phones|filter(p => p.label != 'University OSAS')|slice(0, 2) %}
-                <p class="footer-line">
-                    <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>
-                    <a href="tel:{{ phone.number|replace({' ': '', '(': '', ')': '', '-': ''}) }}">{{ phone.number }}<small>{{ phone.label }}</small></a>
-                </p>
-            {% endfor %}
+            <p class="footer-line">
+                <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>
+                <a href="tel:1192">1192<small>Staff</small></a>
+            </p>
             <p class="footer-line">
                 <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-                <a href="mailto:{{ sas_contact.email }}">{{ sas_contact.email }}</a>
+                <a href="mailto:vp.sas@norsu.edu.ph">vp.sas@norsu.edu.ph</a>
             </p>
             <p class="footer-line">
                 <svg class="footer-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -81,7 +79,7 @@
                         </a>
                     {% endif %}
                 {% endfor %}
-                <a href="mailto:{{ sas_contact.email }}" aria-label="Email SAS" title="Email SAS"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
+                <a href="mailto:vp.sas@norsu.edu.ph" aria-label="Email SAS" title="Email SAS"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></a>
             </div>
             <a class="footer-cta" href="{{ path('app_contact') }}">Get in touch</a>
         </div>

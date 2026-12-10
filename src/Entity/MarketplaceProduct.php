@@ -3,6 +3,7 @@
 namespace App\Entity;
 
 use App\Enum\MarketplaceCategory;
+use App\Enum\MarketplaceProductStatus;
 use App\Repository\MarketplaceProductRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -11,6 +12,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Entity(repositoryClass: MarketplaceProductRepository::class)]
 #[ORM\Index(name: 'marketplace_newest_idx', columns: ['created_at', 'id'])]
 #[ORM\Index(name: 'marketplace_category_idx', columns: ['category'])]
+#[ORM\Index(name: 'marketplace_status_idx', columns: ['status', 'created_at'])]
 class MarketplaceProduct
 {
     #[ORM\Id]
@@ -44,6 +46,20 @@ class MarketplaceProduct
     /** @var list<string> */
     #[ORM\Column(type: Types::JSON)]
     private array $images = [];
+
+    // New listings stay out of public views until the Head of Student Enterprise Development approves them.
+    #[ORM\Column(length: 20, enumType: MarketplaceProductStatus::class)]
+    private MarketplaceProductStatus $status = MarketplaceProductStatus::Pending;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $rejectionReason = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(onDelete: 'SET NULL')]
+    private ?User $reviewedBy = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $reviewedAt = null;
 
     #[ORM\Column(type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -142,5 +158,75 @@ class MarketplaceProduct
     public function touch(): void
     {
         $this->updatedAt = new \DateTimeImmutable();
+    }
+
+    public function getStatus(): MarketplaceProductStatus
+    {
+        return $this->status;
+    }
+
+    public function isApproved(): bool
+    {
+        return MarketplaceProductStatus::Approved === $this->status;
+    }
+
+    public function isPending(): bool
+    {
+        return MarketplaceProductStatus::Pending === $this->status;
+    }
+
+    public function getRejectionReason(): ?string
+    {
+        return $this->rejectionReason;
+    }
+
+    public function getReviewedBy(): ?User
+    {
+        return $this->reviewedBy;
+    }
+
+    public function getReviewedAt(): ?\DateTimeImmutable
+    {
+        return $this->reviewedAt;
+    }
+
+    /** Sends the listing (back) to the approval queue, hiding it from public views. */
+    public function submitForReview(): void
+    {
+        $this->status = MarketplaceProductStatus::Pending;
+        $this->rejectionReason = null;
+        $this->reviewedBy = null;
+        $this->reviewedAt = null;
+    }
+
+    public function approve(User $reviewer): void
+    {
+        $this->review($reviewer, MarketplaceProductStatus::Approved, null);
+    }
+
+    public function reject(User $reviewer, string $reason): void
+    {
+        $reason = trim($reason);
+        if ('' === $reason) {
+            throw new \InvalidArgumentException('Provide a reason for rejecting this product.');
+        }
+        $this->review($reviewer, MarketplaceProductStatus::Rejected, $reason);
+    }
+
+    /** Restores the review state captured before a failed save. */
+    public function restoreReviewFrom(self $snapshot): void
+    {
+        $this->status = $snapshot->status;
+        $this->rejectionReason = $snapshot->rejectionReason;
+        $this->reviewedBy = $snapshot->reviewedBy;
+        $this->reviewedAt = $snapshot->reviewedAt;
+    }
+
+    private function review(User $reviewer, MarketplaceProductStatus $status, ?string $reason): void
+    {
+        $this->status = $status;
+        $this->rejectionReason = $reason;
+        $this->reviewedBy = $reviewer;
+        $this->reviewedAt = new \DateTimeImmutable();
     }
 }

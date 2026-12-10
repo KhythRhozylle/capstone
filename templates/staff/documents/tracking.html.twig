@@ -1,0 +1,32 @@
+{% extends 'layouts/staff.html.twig' %}
+{% import 'macros.html.twig' as ui %}
+{% block title %}Document tracking{% endblock %}
+{% block content %}
+<div class="people-header">
+    <div><h1>Document tracking</h1><p class="people-sub">Student document requests and their current status. Open a request to review it and update its release progress.</p></div>
+    <div class="people-actions">
+        <a class="people-add" href="{{ path('staff_documents') }}">{{ include('partials/_icon.html.twig', {name: 'request'}) }}Document monitoring</a>
+    </div>
+</div>
+<section class="people-card" data-controller="paged-table" data-paged-table-per-page-value="10" aria-label="Student document requests">
+    <table class="people-table">
+        <thead><tr><th scope="col">Student</th><th scope="col">Document</th><th scope="col">Status</th><th scope="col">Requested</th><th scope="col">Reference</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        {% for d in documents %}
+            <tr data-paged-table-target="row">
+                <td><div class="person"><span class="avatar av-{{ d.id % 5 }}" aria-hidden="true">{{ (d.student.firstName|slice(0, 1) ~ d.student.lastName|slice(0, 1))|upper }}</span><div><strong>{{ d.student.fullName }}</strong><small>{{ d.unit.name }} &middot; {{ d.campus.name }}</small></div></div></td>
+                <td><span class="people-text">{{ d.documentTypeName }}</span></td>
+                <td>{{ ui.status_pill(d.status.value, d.status.label) }}</td>
+                <td><span class="figure">{{ d.createdAt|date('M j') }}</span> <span class="figure-unit">{{ d.createdAt|date('Y') }}</span><small class="sub">{{ d.releasedAt ? 'Released ' ~ d.releasedAt|date('M j') : d.createdAt|date('g:i A') }}</small></td>
+                <td><span class="figure figure-ref">{{ d.referenceCode }}</span></td>
+                <td><a class="people-edit" href="{{ path('staff_document_show', {id: d.id}) }}">{{ include('partials/_icon.html.twig', {name: 'request'}) }}Review</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% if not documents %}
+        <div class="empty-state"><strong>No documents to track yet</strong><p>New student requests will appear here for review.</p></div>
+    {% endif %}
+    <nav class="people-pages" aria-label="Document request pages" data-paged-table-target="nav"></nav>
+</section>
+{% endblock %}

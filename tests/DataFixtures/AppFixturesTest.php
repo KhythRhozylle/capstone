@@ -3,7 +3,7 @@
 namespace App\Tests\DataFixtures;
 
 use App\DataFixtures\AppFixtures;
-use App\Service\OfficialStaffAccounts;
+use App\DataFixtures\SampleSasAccounts;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use App\Entity\Announcement;
 use App\Entity\Appointment;
@@ -84,7 +84,7 @@ class AppFixturesTest extends KernelTestCase
             $legacy->setEmail('director@norsu.edu.ph');
             $legacy->setPassword('old-password-hash');
             $manager->flush();
-            $accounts = self::getContainer()->get(OfficialStaffAccounts::class)->synchronize($manager, true);
+            $accounts = self::getContainer()->get(SampleSasAccounts::class)->synchronize($manager, true);
             self::assertCount(16, $accounts);
             foreach (['secretary@norsu.edu.ph', 'dianne@norsu.edu.ph', 'secretariat@norsu.edu.ph', 'officestaff@norsu.edu.ph'] as $removedEmail) {
                 self::assertNull($manager->getRepository(User::class)->findOneBy(['email' => $removedEmail]));
@@ -92,7 +92,7 @@ class AppFixturesTest extends KernelTestCase
             self::assertSame($legacyId, $accounts['sws@norsu.edu.ph']->getId());
             self::assertNull($manager->getRepository(User::class)->findOneBy(['email' => 'director@norsu.edu.ph']));
             $hasher = self::getContainer()->get(UserPasswordHasherInterface::class);
-            foreach (OfficialStaffAccounts::ACCOUNTS as [$email, , , $role]) {
+            foreach (SampleSasAccounts::ACCOUNTS as [$email, , , $role]) {
                 self::assertContains($role, $accounts[$email]->getRoles());
                 self::assertTrue($hasher->isPasswordValid($accounts[$email], 'PASSWORD123!'), $email);
                 self::assertFalse($hasher->isPasswordValid($accounts[$email], 'Password123!'), $email);

@@ -1,5 +1,5 @@
 <turbo-frame id="office-profile-panel" aria-live="polite">
-    <a class="office-profile-back" href="{{ path('vpsas_profile_menu') }}" data-office-profile-back>&larr; Back to account menu</a>
+    <a class="office-profile-back" aria-label="Back to account menu" title="Back to account menu" href="{{ path('vpsas_profile_menu') }}" data-office-profile-back>{% include 'partials/_icon.html.twig' with {name: 'arrow', class: 'app-icon back-icon'} only %}</a>
     <h2 class="office-inline-heading">Activity logs</h2>
     {% include 'vpsas/_profile_activity_table.html.twig' %}
 </turbo-frame>

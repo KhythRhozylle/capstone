@@ -14,7 +14,7 @@ use App\Entity\User;
 use App\Enum\CareCaseStatus;
 use App\Enum\OfficeProfile;
 use App\Enum\RequestStatus;
-use App\Service\OfficialStaffAccounts;
+use App\DataFixtures\SampleSasAccounts;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -86,7 +86,7 @@ class RetiredWorkspacePagesTest extends WebTestCase
     public function testEveryAccountHasTheRetiredFeaturesRemovedFromItsSidebarAndDashboard(): void
     {
         $accounts = [$this->student];
-        foreach (OfficialStaffAccounts::ACCOUNTS as [$email]) {
+        foreach (SampleSasAccounts::ACCOUNTS as [$email]) {
             $accounts[] = $this->account($email);
         }
         foreach (['tn', 'sidlakom', 'handurawan'] as $publication) {
@@ -123,12 +123,15 @@ class RetiredWorkspacePagesTest extends WebTestCase
     {
         $this->client->loginUser($this->account('vpsas@norsu.edu.ph'));
         foreach (OfficeProfile::cases() as $profile) {
-            $this->client->request('GET', '/vpsas');
+            $this->client->request('GET', '/vpsas/profile');
             self::assertResponseIsSuccessful();
-            $this->client->submitForm($profile->label());
-            self::assertResponseRedirects('/vpsas/profile', 303);
-            $this->client->followRedirect();
-            self::assertResponseIsSuccessful();
+            // Other profiles are switched from the profile page; the profile already in use has no button.
+            if ($this->client->getCrawler()->selectButton($profile->displayName())->count() > 0) {
+                $this->client->submitForm($profile->displayName());
+                self::assertResponseRedirects('/vpsas/profile', 303);
+                $this->client->followRedirect();
+                self::assertResponseIsSuccessful();
+            }
             self::assertSelectorTextContains('h1', $profile->displayName());
             $this->assertNoRetiredLinks();
             $this->client->request('GET', '/vpsas');
@@ -306,7 +309,9 @@ class RetiredWorkspacePagesTest extends WebTestCase
     {
         self::assertSelectorCount(1, '.side-nav .side-nav-heading');
         self::assertSelectorTextSame('.side-nav .side-nav-heading.sidebar-community-heading', 'Community');
-        self::assertSelectorNotExists('.side-nav .side-nav-group');
+        // Only the Documents dropdown (Monitoring / Tracking) may exist; the retired grouped sections must not.
+        self::assertLessThanOrEqual(1, $this->client->getCrawler()->filter('.side-nav .side-nav-group')->count());
+        self::assertSelectorNotExists('.side-nav .side-nav-group a:not([href="/staff/documents"]):not([href="/staff/document-tracking"])');
         self::assertSelectorExists('.side-nav .sidebar-community-heading + a.side-nav-link.marketplace-link[href="/marketplace"] svg.nav-icon');
         self::assertSelectorNotExists('a[href^="/portal/services"], a[href^="/portal/concerns"], a[href^="/portal/care"], a[href^="/staff/services"], a[href^="/staff/concerns"], a[href="/care"], a[href^="/care/"]');
         foreach (['Service requests', 'Concerns & complaints', 'CARE & counselling', 'CARE desk', 'CARE counseling', 'CARE counselling'] as $label) {

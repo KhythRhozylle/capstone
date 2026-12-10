@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Entity\Announcement;
 use App\Entity\User;
 use App\Enum\AnnouncementScope;
 use App\Enum\OfficeProfile;
@@ -51,6 +52,22 @@ class AnnouncementAccess
         }
 
         return $this->isPublication($user) ? [AnnouncementScope::University, AnnouncementScope::Campus] : [];
+    }
+
+    /**
+     * Only the person who posted an announcement may edit or delete it: the same account and, on the shared VPSAS
+     * account, the same profile. Announcements posted before profiles were recorded stay with the account.
+     */
+    public function canManage(User $user, Announcement $announcement): bool
+    {
+        if (!$this->canRead($user) || $announcement->getPublishedBy()->getId() !== $user->getId()) {
+            return false;
+        }
+        if (null === $announcement->getAuthorProfile() || !$this->profiles->supports($user)) {
+            return true;
+        }
+
+        return $this->profiles->current($user)->value === $announcement->getAuthorProfile();
     }
 
     public function canPublishScope(User $user, AnnouncementScope $scope): bool

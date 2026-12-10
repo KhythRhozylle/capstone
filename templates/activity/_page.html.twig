@@ -1,0 +1,4 @@
+{# The Activity logs page, shared by the VPSAS and the SAS offices so both look the same.
+   Expects: route, activities, page, pages, profile_link. #}
+<div class="page-header"><div><h1>Activity logs</h1><p class="page-description">Account activity, including sign-ins, sign-outs, edits, uploads and deletions. Times are shown in Philippine time.</p></div>{% if profile_link|default(false) %}<a class="btn btn-outline" href="{{ path('vpsas_profile') }}">My profile</a>{% endif %}</div>
+{% include 'vpsas/_profile_activity_table.html.twig' with {activities: activities, page: page, pages: pages, activityRoute: route} only %}

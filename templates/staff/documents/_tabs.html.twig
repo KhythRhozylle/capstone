@@ -1,0 +1,69 @@
+{# Register tabs ("pages"), like the sheet tabs of a spreadsheet. Each tab is its own register with its own records and columns. #}
+{% set canAdd = ownUnit is not null %}
+<nav class="sheet-tabs" aria-label="Document registers" data-controller="document-tabs"
+     data-document-tabs-document-sheet-outlet=".sheet-panel"
+     data-document-tabs-create-url-value="{{ path('office_document_sheet_new') }}"
+     data-document-tabs-token-value="{{ csrf_token('office-document-sheet') }}"
+     data-action="keydown.esc@document->document-tabs#closeMenu click@document->document-tabs#outside">
+    <div class="sheet-tabs-scroll" data-document-tabs-target="scroller">
+        <ul class="sheet-tab-list" data-document-tabs-target="list">
+            {% for tab in tabs %}
+                {% set mine = ownUnit and tab.unit.id == ownUnit.id %}
+                {% set active = sheet and tab.id == sheet.id %}
+                {% set counts = tabCounts[tab.id] ?? {active: 0, archived: 0} %}
+                <li class="sheet-tab{{ active ? ' is-active' }}{{ mine ? '' : ' is-foreign' }}" data-sheet-tab data-sheet-id="{{ tab.id }}"
+                    data-name="{{ tab.name }}" data-color="{{ tab.color }}"{% if tab.color %} style="--tab-color: {{ tab.color }}"{% endif %} data-active-count="{{ counts.active }}" data-archived-count="{{ counts.archived }}"
+                    {% if mine %}data-color-url="{{ path('office_document_sheet_color', {id: tab.id}) }}" data-rename-url="{{ path('office_document_sheet_rename', {id: tab.id}) }}" data-delete-url="{{ path('office_document_sheet_delete', {id: tab.id}) }}"{% endif %}>
+                    <a class="sheet-tab-link" href="{{ path('staff_documents', {sheet: tab.id}) }}" data-turbo-frame="document-register"
+                       data-action="click->document-tabs#go dblclick->document-tabs#renameFromTab"{% if active %} aria-current="page"{% endif %}
+                       title="{{ mine ? tab.name : tab.name ~ ' · ' ~ tab.unit.name }} ({{ counts.active }} record{{ counts.active == 1 ? '' : 's' }})">
+                        {% if not mine %}<span class="sheet-tab-office">{{ tab.unit.code|replace({'_OFFICE': ''}) }}</span>{% endif %}<span class="sheet-tab-name" data-sheet-tab-name>{{ tab.name }}</span>
+                    </a>
+                    {% if mine %}
+                        <button type="button" class="sheet-tab-menu-btn" data-action="document-tabs#toggleMenu" aria-haspopup="menu" aria-expanded="false" aria-label="Options for the {{ tab.name }} page" title="Rename or delete">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% if canAdd %}
+        <button type="button" class="sheet-tab-add" data-action="document-tabs#openAdd" aria-label="Add a page" title="Add a page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+    {% endif %}
+
+    <div class="sheet-tab-menu" role="menu" data-document-tabs-target="menu" hidden>
+        <button type="button" role="menuitem" class="sheet-tab-menu-item" data-action="document-tabs#openRename">Rename</button>
+        <div class="sheet-tab-colors" role="group" aria-label="Tab colour">
+            <span class="sheet-tab-colors-label">Colour</span>
+            <div class="sheet-tab-swatches">
+                <button type="button" role="menuitemradio" class="sheet-tab-swatch is-none" data-color="" data-action="document-tabs#pickColor" aria-label="No colour" title="No colour"></button>
+                {% for value, label in constant('App\\Entity\\OfficeDocumentSheet::COLORS') %}
+                    <button type="button" role="menuitemradio" class="sheet-tab-swatch" data-color="{{ value }}" style="--swatch: {{ value }}" data-action="document-tabs#pickColor" aria-label="{{ label }}" title="{{ label }}"></button>
+                {% endfor %}
+            </div>
+        </div>
+        <hr class="sheet-tab-menu-sep">
+        <button type="button" role="menuitem" class="sheet-tab-menu-item is-danger" data-action="document-tabs#openDelete">Delete</button>
+    </div>
+
+    <dialog class="sheet-dialog sheet-page-dialog" data-document-tabs-target="nameDialog" aria-labelledby="sheet-page-title">
+        <form method="dialog" data-action="submit->document-tabs#submitName">
+            <div class="sheet-dialog-head"><h3 id="sheet-page-title" data-document-tabs-target="nameTitle">Add a page</h3><button type="button" class="sheet-dialog-close" data-action="document-tabs#close" aria-label="Close">&times;</button></div>
+            <p class="sheet-dialog-note" data-document-tabs-target="nameNote">Each page is a separate register with its own records and columns.</p>
+            <label class="sheet-page-label" for="sheet-page-name">Page name</label>
+            <input id="sheet-page-name" type="text" maxlength="80" required autocomplete="off" placeholder="e.g. PURCHASE REQUEST" data-document-tabs-target="nameInput">
+            <p class="sheet-dialog-error" role="alert" data-document-tabs-target="nameError"></p>
+            <div class="sheet-dialog-actions"><button type="button" class="btn btn-outline" data-action="document-tabs#close">Cancel</button><button type="submit" class="btn btn-primary" data-document-tabs-target="nameSubmit">Add page</button></div>
+        </form>
+    </dialog>
+
+    <dialog class="sheet-dialog sheet-page-dialog" data-document-tabs-target="deleteDialog" aria-labelledby="sheet-delete-title" role="alertdialog">
+        <div class="sheet-dialog-head"><h3 id="sheet-delete-title" data-document-tabs-target="deleteTitle">Delete page?</h3><button type="button" class="sheet-dialog-close" data-action="document-tabs#close" aria-label="Close">&times;</button></div>
+        <p class="sheet-dialog-note" data-document-tabs-target="deleteMessage"></p>
+        <p class="sheet-dialog-error" role="alert" data-document-tabs-target="deleteError"></p>
+        <div class="sheet-dialog-actions"><button type="button" class="btn btn-outline" data-action="document-tabs#close" autofocus>Cancel</button><button type="button" class="btn btn-danger" data-document-tabs-target="deleteSubmit" data-action="document-tabs#submitDelete">Delete page</button></div>
+    </dialog>
+</nav>

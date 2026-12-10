@@ -1,9 +1,10 @@
 {% extends is_granted('ROLE_PUBLICATION') ? 'layouts/account.html.twig' : 'layouts/staff.html.twig' %}
-{% block title %}Publish announcement{% endblock %}
+{% set editing = announcement is defined %}
+{% block title %}{{ editing ? 'Edit announcement' : 'Publish announcement' }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>Publish announcement</h1><p class="page-description">Create an update for {{ is_granted('ANNOUNCEMENT_PUBLISH_OFFICES') ? 'students, the campus community, or SAS offices' : 'students and the campus community' }}.</p></div><a class="btn btn-outline" href="{{ path('staff_announcements') }}">Back to announcements</a></div>
+<div class="page-header"><div><h1>{{ editing ? 'Edit announcement' : 'Publish announcement' }}</h1><p class="page-description">{% if editing %}Changes are shown to readers right away; no new notification is sent.{% else %}Create an update for {{ is_granted('ANNOUNCEMENT_PUBLISH_OFFICES') ? 'students, the campus community, or SAS offices' : 'students and the campus community' }}.{% endif %}</p></div><a class="btn btn-outline" href="{{ path(back|default('staff_announcements')) }}">Back to announcements</a></div>
 <section class="panel form-panel">
     <div class="panel-header"><div><p class="panel-kicker">Campus communications</p><h2 class="panel-title">Announcement details</h2></div></div>
-    {% include 'partials/_form.html.twig' with {form: form, submit_label: 'Publish'} %}
+    {% include 'partials/_form.html.twig' with {form: form, submit_label: editing ? 'Save changes' : 'Publish'} %}
 </section>
 {% endblock %}

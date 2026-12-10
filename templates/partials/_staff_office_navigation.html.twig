@@ -4,11 +4,13 @@
  {label: 'Dashboard', route: 'staff_dashboard', icon: 'dashboard', active: route == 'staff_dashboard'},
  {label: 'Appointments', route: 'staff_appointments', icon: 'clock', active: route starts with 'staff_appointment' or route starts with 'staff_availability' or route starts with 'staff_office_hours'}
 ] %}
-{% set operations = operations|merge([{label: 'Document tracking and monitoring', route: 'staff_documents', icon: 'document', active: route starts with 'staff_document' or route starts with 'office_document'}]) %}
+{% set operations = operations|merge([{label: 'Documents', icon: 'document', children: [{label: 'Monitoring', route: 'staff_documents', icon: 'archive', active: route == 'staff_documents' or route starts with 'office_document'}, {label: 'Tracking', route: 'staff_document_tracking', icon: 'request', active: route starts with 'staff_document' and route != 'staff_documents'}]}]) %}
 {% set operations = operations|merge([
  {label: 'Announcements', route: 'staff_announcements', icon: 'announcement', active: route starts with 'staff_announcement'},
- {label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: route starts with 'documentation_'},
- {label: 'Feedbacks', route: 'staff_feedback', icon: 'star', active: route == 'staff_feedback'}
+ {label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: route starts with 'documentation_'}
 ]) %}
 {# Same menu as the VPSAS reference (_vpsas_navigation): Workspace plus Activity logs. #}
-{% include 'partials/_sidebar.html.twig' with {label: 'Office navigation', groups: [{label: 'Workspace', items: operations}, {label: 'Activity logs', items: [{label: 'Activity log', route: 'staff_activity', icon: 'clock', active: route == 'staff_activity'}]}]} only %}
+{% set admin_group = is_granted('ROLE_ADMIN') ? [{label: 'Administration', items: [{label: 'User management', route: 'admin_users', icon: 'users', active: route starts with 'admin_user'}]}] : [] %}
+{# Feedback is the last link, right above the Community section. #}
+{% set feedback_group = [{label: 'Feedback', items: [{label: 'Feedback', route: 'staff_feedback', icon: 'star', active: route == 'staff_feedback'}]}] %}
+{% include 'partials/_sidebar.html.twig' with {label: 'Office navigation', groups: [{label: 'Workspace', items: operations}, {label: 'Activity logs', items: [{label: 'Activity logs', route: 'staff_activity', icon: 'activity', active: route == 'staff_activity'}]}]|merge(admin_group)|merge(feedback_group)} only %}

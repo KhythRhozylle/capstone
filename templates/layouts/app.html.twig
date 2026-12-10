@@ -13,13 +13,19 @@
             <button class="sidebar-close" type="button" aria-label="Close navigation" data-action="app-shell#close">{% include 'partials/_icon.html.twig' with {name: 'close'} only %}</button>
             <a class="brand" href="{{ path(workspace_home) }}" aria-label="{{ workspace_title }} home">
                 <img class="brand-mark" src="{{ asset('images/sas-logo.png') }}" alt="" width="42" height="42">
-                <span class="brand-text"><strong>NORSU <span class="brand-divider">/</span> SAS</strong><span>{{ workspace_label }}</span></span>
+                <span class="brand-text"><strong>NORSU <span class="brand-divider">/</span> SAS</strong><span{% if workspace_label|length > 28 %} class="is-long"{% endif %}>{{ workspace_label }}</span></span>
             </a>
             {% if office_profile(app.user) %}{% include 'partials/_vpsas_navigation.html.twig' %}{% elseif staff_workspace(app.user) %}{% include 'partials/_staff_office_navigation.html.twig' %}{% else %}{{ sidebar|raw }}{% endif %}
             <div class="sidebar-help">
-                <strong>Need help?</strong>
-                <span>Reach the SAS office for any question.</span>
-                <a class="sidebar-help-btn" href="{{ path('app_contact') }}">Contact SAS</a>
+                <div class="sidebar-help-body">
+                    {% include 'partials/_icon.html.twig' with {name: 'headset', class: 'sidebar-help-icon'} only %}
+                    <span class="sidebar-help-divider" aria-hidden="true"></span>
+                    <div class="sidebar-help-text">
+                        <strong>Need help?</strong>
+                        <span>Reach the SAS office for any question.</span>
+                    </div>
+                </div>
+                <a class="sidebar-help-btn" href="{{ path('app_contact') }}">Contact SAS {% include 'partials/_icon.html.twig' with {name: 'chevron', class: 'sidebar-help-chevron'} only %}</a>
             </div>
         </aside>
         <button class="sidebar-backdrop" type="button" tabindex="-1" aria-label="Close navigation" aria-hidden="true" data-action="app-shell#close"></button>
@@ -28,9 +34,8 @@
     <div class="app-main">
         <header class="topbar">
             <button class="shell-menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="workspace-sidebar" aria-expanded="true" data-app-shell-target="toggle" data-action="app-shell#toggle">
-                {% include 'partials/_icon.html.twig' with {name: 'menu'} only %}
+                <span class="menu-bars" aria-hidden="true"><i></i><i></i><i></i></span>
             </button>
-            <div class="topbar-context"><span class="topbar-context-label">{{ workspace_title }}</span><span class="topbar-context-subtitle">Negros Oriental State University</span></div>
             <div class="quick-search" data-controller="quick-search" data-quick-search-url-value="{{ app.user ? path('app_search') : '' }}" data-action="keydown@window->quick-search#shortcut click@window->quick-search#outside">
                 {% include 'partials/_icon.html.twig' with {name: 'search', class: 'app-icon quick-search-icon'} only %}
                 <input type="search" placeholder="Search pages and records…" aria-label="Search workspace pages and records" autocomplete="off" data-quick-search-target="input" data-action="input->quick-search#filter focus->quick-search#filter keydown->quick-search#keydown">
@@ -52,7 +57,6 @@
                     {% else %}
                         {% include 'partials/_account_profile_menu.html.twig' %}
                     {% endif %}
-                    {% include 'partials/_logout_confirmation.html.twig' %}
                 {% else %}
                     <a href="{{ path('app_login') }}">Sign in</a>
                 {% endif %}
@@ -61,7 +65,6 @@
         <div class="app-body">
             <main class="content" id="workspace-content" tabindex="-1" data-app-shell-target="content">
                 {% block content %}{% endblock %}
-                <footer class="workspace-footer"><span>Negros Oriental State University</span><span>Office of Student Affairs &amp; Services</span></footer>
             </main>
         </div>
     </div>

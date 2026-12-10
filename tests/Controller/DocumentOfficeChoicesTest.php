@@ -202,7 +202,7 @@ class DocumentOfficeChoicesTest extends WebTestCase
         self::assertSelectorTextContains('main', $government->getReferenceCode());
         $this->client->request('GET', '/staff/documents/'.$enterprise->getId());
         self::assertResponseStatusCodeSame(403);
-        $this->client->request('GET', '/staff/documents');
+        $this->client->request('GET', '/staff/document-tracking');
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('main', $government->getReferenceCode());
         self::assertSelectorTextNotContains('main', $enterprise->getReferenceCode());

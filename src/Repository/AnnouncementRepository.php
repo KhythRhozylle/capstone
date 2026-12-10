@@ -23,7 +23,7 @@ class AnnouncementRepository extends ServiceEntityRepository
         $query = $this->createQueryBuilder('a')
             ->andWhere('a.publishedAt '.($archived ? '<=' : '>').' :cutoff')
             ->setParameter('cutoff', $cutoff)
-            ->orderBy('a.publishedAt', 'DESC');
+            ->orderBy('a.publishedAt', \SortDirection::Descending);
         $this->restrictScope($query, null, $includeOffices);
 
         return $query->getQuery()->getResult();
@@ -33,7 +33,7 @@ class AnnouncementRepository extends ServiceEntityRepository
     public function visibleFor(?Campus $campus, int $limit = 20, bool $includeOffices = false): array
     {
         $query = $this->createQueryBuilder('a')
-            ->orderBy('a.publishedAt', 'DESC')
+            ->orderBy('a.publishedAt', \SortDirection::Descending)
             ->setMaxResults($limit);
         $this->restrictScope($query, $campus, $includeOffices);
 
@@ -46,7 +46,7 @@ class AnnouncementRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('a')
             ->andWhere('a.scope = :scope')
             ->setParameter('scope', AnnouncementScope::University)
-            ->orderBy('a.publishedAt', 'DESC')
+            ->orderBy('a.publishedAt', \SortDirection::Descending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();

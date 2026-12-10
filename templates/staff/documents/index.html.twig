@@ -1,9 +1,9 @@
 {% extends 'layouts/staff.html.twig' %}
-{% import 'macros.html.twig' as ui %}
-{% block title %}Document tracking and monitoring{% endblock %}
+{% block title %}Document monitoring{% endblock %}
 {% block content %}
-<h1 class="visually-hidden">Document tracking and monitoring</h1>
-<section class="panel panel-table sheet-panel" data-controller="document-sheet"><div class="panel-header"><div><p class="panel-kicker">Office register · Received documents</p><h2 class="sheet-title">Document monitoring</h2></div><div class="sheet-toolbar">{% if newRecordForm %}<button type="button" class="sheet-add" data-action="document-sheet#addRow" data-url="{{ path('office_document_row') }}" aria-label="Add a blank row" title="Add a blank row">+</button><button type="button" class="sheet-archive-btn" data-action="document-sheet#openArchive" data-url="{{ path('office_documents_archive') }}" aria-label="Open the archive of deleted documents" title="Archive"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>{% endif %}<a class="btn btn-outline" href="{{ path('office_documents_print') }}" target="_blank" rel="noopener">Print register</a> <a class="btn btn-outline" href="{{ path('office_documents_pdf') }}" data-turbo="false">Download PDF</a></div></div><p class="sheet-toolbar-message" data-sheet-message role="status" aria-live="polite"></p>{% if columnForm %}<div class="sheet-column-editor" data-column-editor hidden>{{ form_start(columnForm) }}{{ form_row(columnForm.count) }}{{ form_row(columnForm.label) }}{{ form_widget(columnForm._token) }}<button class="btn btn-primary" type="submit">Insert column</button><button class="btn btn-outline" type="button" data-action="document-sheet#hideColumn">Cancel</button>{{ form_end(columnForm, {render_rest: false}) }}</div>{% endif %}{{ include('staff/document_records/_table.html.twig', {records: records}) }}
+<h1 class="visually-hidden">Document monitoring</h1>
+<turbo-frame id="document-register" target="_top" data-turbo-action="advance">
+<section class="panel panel-table sheet-panel" data-controller="document-sheet" data-sheet-id="{{ sheet ? sheet.id }}"><div class="panel-header"><div><h2 class="sheet-title">Document monitoring</h2></div><div class="sheet-toolbar">{% if newRecordForm %}<button type="button" class="sheet-archive-btn sheet-undo" data-action="document-sheet#undo" data-restore-url="{{ path('office_document_column_restore', {id: 0})|replace({'/0/': '/__id__/'}) }}" aria-label="Undo the last change" title="Nothing to undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="sheet-add" data-action="document-sheet#addRow" data-url="{{ path('office_document_row', {sheet: sheet.id}) }}" aria-label="Add a blank row" title="Add a blank row">+</button><button type="button" class="sheet-archive-btn" data-action="document-sheet#openArchive" data-url="{{ path('office_documents_archive', {sheet: sheet.id}) }}" aria-label="Open the archive of deleted documents" title="Archive"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg></button>{% endif %}{% if sheet %}<a class="btn btn-outline" href="{{ path('office_documents_print', {sheet: sheet.id}) }}" target="_blank" rel="noopener" data-turbo="false" title="Print the {{ sheet.name }} register">Print register</a><a class="btn btn-outline" href="{{ path('office_documents_pdf', {sheet: sheet.id}) }}" data-turbo="false" title="Download the {{ sheet.name }} register as PDF">Download PDF</a>{% endif %}</div><p class="sheet-toolbar-message" data-sheet-message role="status" aria-live="polite"></p></div>{% if columnForm %}<div class="sheet-column-editor" data-column-editor hidden>{{ form_start(columnForm) }}{{ form_row(columnForm.count) }}{{ form_row(columnForm.label) }}{{ form_widget(columnForm._token) }}<button class="btn btn-primary" type="submit">Insert column</button><button class="btn btn-outline" type="button" data-action="document-sheet#hideColumn">Cancel</button>{{ form_end(columnForm, {render_rest: false}) }}</div>{% endif %}{{ include('staff/documents/_tabs.html.twig') }}{% if sheet %}{{ include('staff/document_records/_table.html.twig', {records: records}) }}{% else %}<p class="empty-state">No document registers to show yet.</p>{% endif %}
 {% if newRecordForm %}
 <dialog class="sheet-dialog" data-archive-dialog aria-labelledby="sheet-archive-title">
     <div class="sheet-dialog-head"><h3 id="sheet-archive-title">Archive</h3><button type="button" class="sheet-dialog-close" data-action="document-sheet#closeDialog" aria-label="Close">&times;</button></div>
@@ -34,17 +34,5 @@
 </dialog>
 {% endif %}
 </section>
-<section class="panel panel-table">
-    <div class="panel-header"><div><p class="panel-kicker">Records &amp; documents</p><h2 class="panel-title">Student document requests</h2></div><span class="badge">{{ documents|length }} total</span></div>
-    <div class="table-wrap"><table class="data-table">
-        <thead><tr><th scope="col">Reference</th><th scope="col">Student</th><th scope="col">Document type</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
-        <tbody>
-        {% for d in documents %}
-            <tr><td><a class="table-link" href="{{ path('staff_document_show', {id: d.id}) }}">{{ d.referenceCode }}</a></td><td>{{ d.student.fullName }}</td><td>{{ d.documentTypeName }}</td><td>{{ ui.status_badge(d.status.label) }}</td><td><a class="btn btn-sm btn-outline" href="{{ path('staff_document_show', {id: d.id}) }}">Review</a></td></tr>
-        {% else %}
-            <tr><td colspan="5"><div class="empty-state"><strong>No documents to track yet</strong><p>New student requests will appear here for review.</p></div></td></tr>
-        {% endfor %}
-        </tbody>
-    </table></div>
-</section>
+</turbo-frame>
 {% endblock %}

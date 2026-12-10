@@ -3,7 +3,7 @@ when@dev:
         toolbar: true
 
     framework:
-        profiler: true
+        profiler: { enabled: true, collect: false }
 
 when@test:
     framework:

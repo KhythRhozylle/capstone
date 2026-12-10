@@ -4,9 +4,13 @@
 {% set hasFilters = filters.q != '' or filters.category != '' or (filters.minPrice is not null and filters.minPrice != '') or (filters.maxPrice is not null and filters.maxPrice != '') %}
 <div class="page-header marketplace-header">
     <div><h1>Enterprise Marketplace</h1><p class="page-description">Discover products, support campus sellers, and connect through your inbox.</p></div>
-    <div class="marketplace-header-actions"><a class="btn btn-outline" href="{{ path('marketplace_seller', {id: app.user.id}) }}">My listings</a><a class="btn" href="{{ path('marketplace_new') }}">+ Create listing</a></div>
-</div>
-<section class="panel marketplace-filters" aria-label="Search and filter products" data-controller="marketplace" data-action="turbo:submit-end->marketplace#restore turbo:before-cache@document->marketplace#restore pageshow@window->marketplace#restore">
+    <div class="marketplace-header-actions">
+        {% if is_granted('MARKETPLACE_REVIEWER') %}<a class="btn btn-outline" href="{{ path('marketplace_review_index') }}">Product approvals</a>{% endif %}
+        <a class="btn btn-outline" href="{{ path('marketplace_seller', {id: app.user.id}) }}">My listings</a>
+        <a class="btn marketplace-icon-btn" href="{{ path('marketplace_new') }}" aria-label="Create listing" title="Create listing">{% include 'partials/_icon.html.twig' with {name: 'plus'} only %}</a>
+        <details class="marketplace-filter-menu">
+            <summary class="btn btn-outline marketplace-icon-btn" aria-label="Filter products" title="Filter products">{% include 'partials/_icon.html.twig' with {name: 'filter'} only %}{% if hasFilters %}<span class="marketplace-filter-dot" aria-hidden="true"></span>{% endif %}</summary>
+            <section class="panel marketplace-filters" aria-label="Search and filter products" data-controller="marketplace" data-action="turbo:submit-end->marketplace#restore turbo:before-cache@document->marketplace#restore pageshow@window->marketplace#restore">
     <form method="get" action="{{ path('marketplace_index') }}" role="search" class="marketplace-filter-form" data-action="submit->marketplace#loading">
         <div class="marketplace-filter-search"><label for="marketplace-query">Search products</label><input id="marketplace-query" type="search" name="q" value="{{ filters.q }}" maxlength="120" placeholder="Product name or keywords"></div>
         <div><label for="marketplace-category">Category</label><select id="marketplace-category" name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category.value }}"{{ filters.category == category.value ? ' selected' : '' }}>{{ category.label }}</option>{% endfor %}</select></div>
@@ -14,7 +18,10 @@
         <div><label for="marketplace-max-price">Maximum price (₱)</label><input id="marketplace-max-price" type="number" name="maxPrice" value="{{ filters.maxPrice }}" min="0" max="99999999.99" step="0.01" inputmode="decimal" placeholder="Any price"></div>
         <div class="marketplace-filter-actions"><button class="btn marketplace-submit" type="submit"><span class="marketplace-submit-label">Apply filters</span><span class="marketplace-submit-pending" role="status">Searching…</span></button><a href="{{ path('marketplace_index') }}">Reset</a></div>
     </form>
-</section>
+            </section>
+        </details>
+    </div>
+</div>
 <div class="marketplace-results-heading"><h2>{{ total }} {{ total == 1 ? 'listing' : 'listings' }}{% if hasFilters %} found{% endif %}</h2><span>Newest first</span></div>
 {% if products|length %}
     <div class="marketplace-grid">{% for product in products %}{% include 'marketplace/_card.html.twig' with {product: product} only %}{% endfor %}</div>

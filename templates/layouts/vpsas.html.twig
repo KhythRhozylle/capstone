@@ -18,4 +18,5 @@
 {% if is_granted('DOCUMENTATION_MANAGE') %}
     {% set groups = groups|merge([{label: 'Student resources', items: [{label: 'Documentation guide', route: 'documentation_index', icon: 'document', active: current_route starts with 'documentation_'}]}]) %}
 {% endif %}
+{% if is_granted('ROLE_ADMIN') %}{% set groups = groups|merge([{label: 'Administration', items: [{label: 'User management', route: 'admin_users', icon: 'users', active: current_route starts with 'admin_user'}]}]) %}{% endif %}
 {% set sidebar %}{% include 'partials/_sidebar.html.twig' with {label: 'VPSAS navigation', groups: groups} only %}{% endset %}
