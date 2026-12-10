@@ -40,6 +40,15 @@ export default class extends Controller {
         this.pending?.abort();
         const version = ++this.requestVersion;
         const query = this.searchTarget.value.trim();
+        // Live updates of the contact list wait while search results are shown.
+        if (query && !this.livePaused) {
+            this.livePaused = true;
+            this.resultsTarget.setAttribute('data-live-refresh-paused', '');
+        } else if (!query && this.livePaused) {
+            this.livePaused = false;
+            this.resultsTarget.removeAttribute('data-live-refresh-paused');
+            queueMicrotask(() => this.resultsTarget.dispatchEvent?.(new CustomEvent('live-refresh:resume')));
+        }
         if (!query && this.originalResults !== null) {
             this.resultsTarget.innerHTML = this.originalResults;
             this.resultsTarget.removeAttribute('aria-busy');
@@ -81,5 +90,15 @@ export default class extends Controller {
             clearTimeout(timeout);
             if (version === this.requestVersion) this.resultsTarget.removeAttribute('aria-busy');
         }
+    }
+
+    /** A new message arrived live: keep the newest one in view. */
+    scrollToEnd() {
+        if (this.hasMessagesTarget) this.messagesTarget.scrollTop = this.messagesTarget.scrollHeight;
+    }
+
+    /** The conversation list was refreshed live: it is the new list to restore after a search. */
+    contactsUpdated() {
+        if (!this.searchTarget.value.trim()) this.originalResults = this.resultsTarget.innerHTML;
     }
 }

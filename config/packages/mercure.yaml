@@ -1,0 +1,26 @@
+# Real-time hub (see docs/realtime.md). The hub runs from docker-compose.yaml ("mercure" service).
+mercure:
+    hubs:
+        default:
+            url: '%env(default::MERCURE_URL)%'
+            # Fixed hub identifier, used as the tokens' audience. Pages build the address they
+            # connect to from the visitor's host (App\Realtime\RealtimeAccess::hubUrl()).
+            public_url: '%env(default::MERCURE_PUBLIC_URL)%'
+            # A stalled hub must never slow down saving: give up quickly and log instead.
+            http_client: mercure.http_client
+            jwt:
+                secret: '%env(MERCURE_JWT_SECRET)%'
+                publish: '*'
+                claims:
+                    iss: '%env(MERCURE_JWT_ISSUER)%'
+                    aud: '%env(MERCURE_AUDIENCE)%'
+                    sub: 'app'
+                    client_id: 'app'
+
+framework:
+    http_client:
+        scoped_clients:
+            mercure.http_client:
+                scope: '.*'
+                timeout: 2
+                max_duration: 3

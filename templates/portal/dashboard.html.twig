@@ -1,6 +1,7 @@
 {% extends 'layouts/portal.html.twig' %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed", "announcement.changed", "feedback.changed"]'>
 <div class="page-header">
     <div><h1>Welcome back, {{ greeting_name(app.user) }}! <span class="wave" aria-hidden="true">&#128075;</span></h1><p class="page-description">{{ app.user.campus ? app.user.campus.name : 'Your student workspace' }} &middot; {{ unreadCount }} unread notification{{ unreadCount == 1 ? '' : 's' }}</p></div>
     <a class="btn btn-sm" href="{{ path('portal_appointment_officials') }}">{{ include('partials/_icon.html.twig', {name: 'calendar'}) }}Book appointment</a>
@@ -24,5 +25,6 @@
     {{ include('partials/_promo_card.html.twig', {kicker: 'Enterprise Marketplace', title: 'Buy and sell on campus', text: 'Browse products from the campus community or create your own listing.', cta: 'Browse marketplace', route: 'marketplace_index'}) }}
     {{ include('partials/_calendar_widget.html.twig', {events: events, calendar_route: 'portal_appointments'}) }}
 </aside>
+</div>
 </div>
 {% endblock %}

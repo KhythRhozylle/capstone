@@ -109,6 +109,7 @@ class WorkspacePagesTest extends WebTestCase
             '/staff/document-tracking',
             '/staff/office-hours',
             '/staff/announcements',
+            '/documentation',
             '/marketplace',
         ], $paths);
 

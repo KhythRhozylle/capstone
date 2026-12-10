@@ -3,6 +3,8 @@
 namespace App\Controller;
 
 use App\Entity\User;
+use App\Realtime\RealtimeEvents;
+use App\Realtime\Topics;
 use App\Repository\NotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -19,8 +21,17 @@ class NotificationController extends AbstractController
     #[Route('/portal/notifications', name: 'portal_notifications', methods: ['GET'])]
     public function index(NotificationRepository $notifications, #[CurrentUser] User $user): Response
     {
+        $latest = $notifications->latestFor($user, 50);
+        // Opening the list counts as seeing everything: the bell's number goes away. The cards
+        // loaded above keep their unread look for this visit, so new items still stand out.
+        // (Other tabs clear their badge when focused; no live signal, or this list would reload
+        // itself at once and lose those highlights.)
+        if (array_filter($latest, static fn ($notification) => !$notification->isRead())) {
+            $notifications->markAllRead($user);
+        }
+
         return $this->render('portal/notifications.html.twig', [
-            'notifications' => $notifications->latestFor($user, 50),
+            'notifications' => $latest,
         ]);
     }
 
@@ -55,12 +66,13 @@ class NotificationController extends AbstractController
 
     #[Route('/notifications/read-all', name: 'notifications_read_all', methods: ['POST'])]
     #[Route('/portal/notifications/read-all', name: 'portal_notifications_read_all', methods: ['POST'])]
-    public function readAll(Request $request, NotificationRepository $notifications, #[CurrentUser] User $user): Response
+    public function readAll(Request $request, NotificationRepository $notifications, RealtimeEvents $realtime, #[CurrentUser] User $user): Response
     {
         if (!$this->isCsrfTokenValid('notifications-read-all', $request->getPayload()->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
         $notifications->markAllRead($user);
+        $realtime->record('notification.changed', [Topics::user((int) $user->getId())]);
 
         return $this->redirectToRoute('notifications_index', status: Response::HTTP_SEE_OTHER);
     }

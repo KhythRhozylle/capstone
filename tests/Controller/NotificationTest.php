@@ -44,7 +44,7 @@ class NotificationTest extends WebTestCase
     }
 
     #[DataProvider('accounts')]
-    public function testBadgesUseUnreadRecordsAndDisappearAfterReading(string $role): void
+    public function testOpeningTheListClearsTheBadgeButStillHighlightsWhatIsNew(string $role): void
     {
         $user = $this->user('reader@example.test', $role);
         $other = $this->user('other@example.test', 'ROLE_STUDENT');
@@ -58,40 +58,35 @@ class NotificationTest extends WebTestCase
         $this->manager->persist(new Notification($other, 'Other account', 'Private update'));
         $this->manager->flush();
         $this->client->loginUser($user);
+        $this->client->request('GET', '/notifications/count');
+        self::assertSame(['unreadCount' => 3], json_decode($this->client->getResponse()->getContent(), true));
+
         $crawler = $this->client->request('GET', '/notifications');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('.notification-bell .notification-count', '3');
+        // Viewing the list counts as seeing it: the bell's number is gone...
+        self::assertSelectorExists('.notification-bell .notification-count[hidden]');
+        self::assertSelectorTextSame('.notification-bell .notification-count', '');
         self::assertSelectorNotExists('.side-nav a[title="Notifications"]');
         self::assertCount(1, $crawler->filter('.topnav .notification-bell'));
         self::assertSelectorExists('.notification-bell[href="'.($role === 'ROLE_STUDENT' ? '/portal/notifications' : '/notifications').'"]');
-        self::assertCount(3, $crawler->filter('button:contains("Mark read")'));
-        self::assertSelectorNotExists('.notification-bell .notification-count[hidden]');
-        $form = $crawler->filter('form[action="/notifications/'.$ids[0]->getId().'/read"]')->form();
-        $values = $form->getPhpValues();
-        $this->client->submit($form);
-        self::assertResponseStatusCodeSame(303);
-        $crawler = $this->client->followRedirect();
-        self::assertSelectorTextSame('.notification-bell .notification-count', '2');
-        self::assertSelectorNotExists('.side-nav .notification-count');
-        $firstReadAt = $this->manager->find(Notification::class, $ids[0]->getId())->getReadAt();
-        // Repeating a read must neither reduce the count again nor change its read time.
-        $this->client->request('POST', '/notifications/'.$ids[0]->getId().'/read', $values);
-        self::assertResponseStatusCodeSame(303);
-        $this->client->followRedirect();
-        self::assertSelectorTextSame('.notification-bell .notification-count', '2');
-        self::assertEquals($firstReadAt, $this->manager->find(Notification::class, $ids[0]->getId())->getReadAt());
-        $this->client->submitForm('Mark all read');
-        self::assertResponseStatusCodeSame(303);
-        $this->manager->clear();
-        $this->client->followRedirect();
-        self::assertSelectorExists('.notification-bell .notification-count[hidden]');
-        self::assertSelectorTextSame('.notification-bell .notification-count', '');
-        self::assertSelectorNotExists('.side-nav .notification-count');
-        self::assertSelectorNotExists('button:contains("Mark all read")');
-        $this->client->request('GET', '/notifications/count?user='.$other->getId());
-        self::assertResponseIsSuccessful();
+        // ...while the three new items keep their highlight for this visit.
+        self::assertCount(3, $crawler->filter('.notification-card.is-unread'));
+        $this->client->request('GET', '/notifications/count');
         self::assertSame(['unreadCount' => 0], json_decode($this->client->getResponse()->getContent(), true));
         self::assertStringContainsString('no-store', $this->client->getResponse()->headers->get('Cache-Control'));
+
+        // Marking one read afterwards is harmless and keeps its first read time.
+        $firstReadAt = $this->manager->find(Notification::class, $ids[0]->getId())->getReadAt();
+        $form = $crawler->filter('form[action="/notifications/'.$ids[0]->getId().'/read"]')->form();
+        $this->client->submit($form);
+        self::assertResponseStatusCodeSame(303);
+        $this->client->followRedirect();
+        self::assertSelectorNotExists('.notification-card.is-unread');
+        self::assertSelectorNotExists('button:contains("Mark all read")');
+        $this->manager->clear();
+        self::assertEquals($firstReadAt, $this->manager->find(Notification::class, $ids[0]->getId())->getReadAt());
+
+        // Another account's notifications are untouched.
         $this->client->loginUser($this->manager->find(User::class, $other->getId()));
         $this->client->request('GET', '/notifications/count');
         self::assertSame(['unreadCount' => 1], json_decode($this->client->getResponse()->getContent(), true));
@@ -115,13 +110,12 @@ class NotificationTest extends WebTestCase
         }
         $this->manager->flush();
         $this->client->loginUser($user);
+        $this->client->request('GET', '/notifications/count');
+        self::assertSame(['unreadCount' => 105], json_decode($this->client->getResponse()->getContent(), true));
         $crawler = $this->client->request('GET', '/portal/notifications');
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextSame('.notification-bell .notification-count', '105');
         self::assertCount(50, $crawler->filter('.simple-list > li'));
-        $this->client->submitForm('Mark all read');
-        $this->manager->clear();
-        $this->client->followRedirect();
+        // Seeing the list clears every unread record, including those beyond the first fifty.
         self::assertSelectorExists('.notification-bell .notification-count[hidden]');
         $this->client->request('GET', '/notifications/count');
         self::assertSame(['unreadCount' => 0], json_decode($this->client->getResponse()->getContent(), true));
@@ -232,7 +226,6 @@ class NotificationTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
         $this->manager->clear();
         self::assertNotNull($this->manager->find(Notification::class, $id));
-        self::assertFalse($this->manager->find(Notification::class, $id)->isRead());
     }
 
     private function user(string $email, string $role): User

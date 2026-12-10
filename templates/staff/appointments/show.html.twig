@@ -2,6 +2,7 @@
 {% import 'macros.html.twig' as ui %}
 {% block title %}{{ appointment.referenceCode }}{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed"]'>
 <div class="page-header">
     <div><h1>{{ appointment.referenceCode }}</h1><p class="page-description">Appointment details and student visit history.</p></div>
     <a class="btn btn-outline" href="{{ path('staff_appointments') }}">Back to appointments</a>
@@ -38,5 +39,6 @@
         {% endif %}
     </div>
     <section class="panel"><div class="panel-header"><div><p class="panel-kicker">Activity</p><h2 class="panel-title">Tracking history</h2></div></div>{{ ui.history_list(history) }}</section>
+</div>
 </div>
 {% endblock %}

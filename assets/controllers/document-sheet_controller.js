@@ -70,6 +70,98 @@ export default class extends Controller {
         this.teardownColumnResize();
         this.observer?.disconnect();
         this.rows?.forEach((state) => clearTimeout(state.timer));
+        clearTimeout(this.liveTimer);
+        this.liveRequest?.abort();
+        if (this.onLiveIdle) this.element.removeEventListener('focusout', this.onLiveIdle);
+    }
+
+    /*
+     * Live changes from colleagues. A changed record replaces only its own row; a column or
+     * sheet change rebuilds the table. Rows being edited, unsaved or still saving are never
+     * replaced: their update waits until the person leaves the row.
+     */
+    liveChange({detail}) {
+        if (!detail || String(detail.sheet) !== String(this.element.dataset.sheetId)) return;
+        this.liveQueue ??= new Set();
+        this.liveQueue.add(detail.record ? String(detail.record) : '*');
+        if (detail.by && String(detail.byId) !== String(this.element.dataset.currentUser)) this.liveBy = detail.by;
+        clearTimeout(this.liveTimer);
+        this.liveTimer = setTimeout(() => this.applyLive(), 400);
+    }
+
+    rowIsBusy(row) {
+        const state = this.rows?.get(row);
+        return Boolean(row.contains(document.activeElement) || state?.dirty || state?.saving || state?.uncertain);
+    }
+
+    sheetIsBusy() {
+        return Array.from(this.element.querySelectorAll('[data-document-sheet-row]')).some((row) => this.rowIsBusy(row))
+            || Boolean(document.activeElement && this.element.contains(document.activeElement) && document.activeElement.matches('input, textarea, select'));
+    }
+
+    waitForIdle() {
+        if (this.onLiveIdle) return;
+        this.onLiveIdle = () => {
+            this.element.removeEventListener('focusout', this.onLiveIdle);
+            this.onLiveIdle = null;
+            clearTimeout(this.liveTimer);
+            this.liveTimer = setTimeout(() => this.applyLive(), 300);
+        };
+        this.element.addEventListener('focusout', this.onLiveIdle);
+    }
+
+    async applyLive() {
+        const queue = this.liveQueue;
+        if (!queue?.size) return;
+        const everything = queue.has('*');
+        if (everything && this.sheetIsBusy()) return this.waitForIdle();
+        this.liveRequest?.abort();
+        this.liveRequest = new AbortController();
+        let page;
+        try {
+            const response = await fetch(window.location.href, {credentials: 'same-origin', headers: {Accept: 'text/html'}, cache: 'no-store', signal: this.liveRequest.signal});
+            if (!response.ok || response.redirected) return;
+            page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        } catch {
+            return; // offline: the next change or a page load catches up
+        }
+        const fresh = page.querySelector('[data-controller~="document-sheet"][data-sheet-id="' + this.element.dataset.sheetId + '"]');
+        const freshTable = fresh?.querySelector('table.office-document-table');
+        const table = this.sheetTable();
+        if (!freshTable || !table) return;
+
+        const ids = Array.from(queue).filter((id) => id !== '*');
+        const added = ids.some((id) => !table.querySelector('tr[data-record-id="' + id + '"]') && freshTable.querySelector('tr[data-record-id="' + id + '"]'));
+        if (everything || added) {
+            if (this.sheetIsBusy()) return this.waitForIdle();
+            table.replaceChildren(...Array.from(freshTable.childNodes).map((node) => document.importNode(node, true)));
+            this.rows = new Map();
+            queue.clear();
+            this.applyHidden();
+            this.markEditableHeaders();
+            this.restoreWidths();
+        } else {
+            let waiting = false;
+            ids.forEach((id) => {
+                const row = table.querySelector('tr[data-record-id="' + id + '"]');
+                if (!row) return queue.delete(id);
+                if (this.rowIsBusy(row)) {
+                    waiting = true;
+                    return;
+                }
+                const replacement = freshTable.querySelector('tr[data-record-id="' + id + '"]');
+                if (replacement) row.replaceWith(document.importNode(replacement, true));
+                else row.remove(); // deleted by a colleague
+                this.rows?.delete(row);
+                queue.delete(id);
+            });
+            this.applyHidden();
+            if (waiting) this.waitForIdle();
+        }
+        if (this.liveBy) {
+            this.toolbarMessage('Updated by ' + this.liveBy);
+            this.liveBy = null;
+        }
     }
 
     dirty(event) {

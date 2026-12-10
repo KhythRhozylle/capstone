@@ -1,6 +1,7 @@
 {% extends office_profile(app.user) ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig' %}
 {% block title %}Feedback{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["feedback.changed"]'>
 {% macro score(value) %}{{ value is null ? '—' : value|number_format(2) }}{% endmacro %}
 {% macro bar(value) %}<span class="satisfaction-bar" aria-hidden="true"><i style="width: {{ value is null ? 0 : (value / 5 * 100)|round(1) }}%"></i></span>{% endmacro %}
 <div class="people-header">
@@ -92,4 +93,5 @@
     </tbody></table>
     </div>
 </section>
+</div>
 {% endblock %}

@@ -22,7 +22,13 @@
     {% block flashes %}{% include 'partials/_flash.html.twig' %}{% endblock %}
     {% block layout %}{% block body %}{% endblock %}{% endblock %}
 
-    
+    {% block realtime %}
+        {% set realtime = realtime_config(app.user) %}
+        {% if realtime %}
+            <div hidden data-controller="realtime" data-realtime-config-value="{{ realtime|json_encode }}" data-realtime-refresh-url-value="{{ app.user ? path('realtime_token') : '' }}"></div>
+        {% endif %}
+    {% endblock %}
+
     {% block javascripts %}{% endblock %}
 </body>
 </html>

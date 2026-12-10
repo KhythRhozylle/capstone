@@ -46,8 +46,27 @@ class NotificationControllerTest extends WebTestCase
         self::assertSame(0, $this->flushes);
     }
 
+    public function testOpeningTheListClearsTheBellButKeepsNewItemsHighlightedForThisVisit(): void
+    {
+        [$client] = $this->notificationClient(false, seenExpected: true);
+        $client->request('GET', '/portal/notifications');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('.notification-card.is-unread');
+    }
+
+    public function testAnAlreadySeenListDoesNotWriteAgain(): void
+    {
+        [$client, $notification] = $this->notificationClient(false, seenExpected: false);
+        $notification->markRead();
+        $client->request('GET', '/portal/notifications');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorNotExists('.notification-card.is-unread');
+    }
+
     /** @return array{KernelBrowser, Notification} */
-    private function notificationClient(bool $expectWrite): array
+    private function notificationClient(bool $expectWrite, ?bool $seenExpected = null): array
     {
         $client = static::createClient();
         $client->disableReboot();
@@ -72,6 +91,9 @@ class NotificationControllerTest extends WebTestCase
             $repository->expects(self::once())->method('find')->with(17)->willReturn($notification);
         } else {
             $repository->expects(self::never())->method('find');
+        }
+        if (null !== $seenExpected) {
+            $repository->expects($seenExpected ? self::once() : self::never())->method('markAllRead')->with($user);
         }
         static::getContainer()->set(NotificationRepository::class, $repository);
 

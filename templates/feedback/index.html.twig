@@ -1,6 +1,7 @@
 {% extends 'layouts/portal.html.twig' %}
 {% block title %}Feedback{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["feedback.changed"]'>
 <div class="page-header">
     <div><h1>Feedback</h1><p class="page-description">Tell the SAS offices how they served you. Your ratings help each office improve.</p></div>
     <a class="btn" href="{{ path('portal_feedback_new') }}">Give feedback</a>
@@ -21,4 +22,5 @@
         <div class="empty-state"><strong>No feedback sent yet</strong><p>Rate an SAS office’s service with <a href="{{ path('portal_feedback_new') }}">Give feedback</a>.</p></div>
     {% endfor %}
 </section>
+</div>
 {% endblock %}

@@ -16,8 +16,21 @@ export default class extends Controller {
         this.request?.abort();
     }
 
-    async refresh() {
-        if (document.hidden || this.loading || Date.now() - (this.lastRefresh ?? 0) < 15000) return;
+    /** The bell was clicked: its list marks everything as seen, so hide the number at once. */
+    seen() {
+        this.update(0);
+    }
+
+    /** A live change arrived: fetch the count now instead of waiting for the next check. */
+    refreshNow() {
+        this.lastRefresh = 0;
+        return this.refresh({ live: true });
+    }
+
+    async refresh({ live = false } = {}) {
+        // With a live connection, the periodic check is only a safety net.
+        const interval = globalThis.sasRealtime?.connected ? 60000 : 15000;
+        if ((document.hidden && !live) || this.loading || Date.now() - (this.lastRefresh ?? 0) < interval) return;
         this.lastRefresh = Date.now();
         this.loading = true;
         this.request = new AbortController();

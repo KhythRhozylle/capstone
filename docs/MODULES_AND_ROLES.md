@@ -282,7 +282,8 @@ the profile in use.
 | Function | Route | Who |
 |---|---|---|
 | Read guides | `/documentation`, `/documentation/{id}` | S, E, St |
-| Create / edit / delete guides | `/documentation/new`, `/{id}/edit`, `/{id}/delete` | Only the VPSAS account (`vpsas@norsu.edu.ph`) and the Secretariat account (`secretary@norsu.edu.ph`) |
+| Create / edit / delete guides | `/documentation/new`, `/{id}/edit`, `/{id}/delete` | The VPSAS account (`vpsas@norsu.edu.ph`, used by the VP, Dianne and Mark), the Secretariat account (`secretary@norsu.edu.ph`), and SAS personnel (`ROLE_STAFF`, `ROLE_GUIDANCE`, `ROLE_DIRECTOR`, `ROLE_UNIT_HEAD`) |
+| Links in a guide | typed into the guide text | Any `https://…` or `www.…` address becomes a clickable link that opens in a new tab; each guide also has a copy-link button |
 
 ### 2.16 Global Search
 `SearchController`, `GlobalSearch`
@@ -345,7 +346,7 @@ They redirect signed-in users to their home page.
 | Marketplace approvals | — | — | — | — | — | 🔶 ENT Unit Head only | — | — | — | — |
 | Activity log | — | — | — | — | — | 🔶 unit | 🔶 office | — | ✅ | — |
 | Specialist desk | — | — | — | — | — | 🔶 unit | — | — | ✅ | — |
-| Documentation guide | — | read | read | — | read | read | read | ✅ manage² | ✅ manage² | — |
+| Documentation guide | — | read | read | — | ✅ manage² | ✅ manage² | ✅ manage² | ✅ manage² | ✅ manage² | — |
 | VPSAS dashboard, student directory, office profiles | — | — | — | — | — | — | — | — | ✅ | — |
 | User management | — | — | — | — | — | — | — | — | — | ✅ |
 
@@ -353,4 +354,4 @@ They redirect signed-in users to their home page.
 everything their position gives. The Admin column shows what the admin role
 adds by itself.
 
-² Only the specific accounts `secretary@norsu.edu.ph` and `vpsas@norsu.edu.ph`.
+² The accounts `secretary@norsu.edu.ph` and `vpsas@norsu.edu.ph`, plus SAS personnel (staff, guidance, unit heads, directors).

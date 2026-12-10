@@ -50,3 +50,14 @@ test('server-rendered badges do not issue another request on connect or immediat
         globalThis.fetch = oldFetch;
     }
 });
+
+test('clicking the bell hides the number straight away', () => {
+    const controller = new Badge();
+    controller.badgeTargets = [{ textContent: '13', hidden: false }];
+    const link = { attributes: {}, setAttribute(key, value) { this.attributes[key] = value; } };
+    controller.linkTargets = [link];
+    controller.seen();
+    assert.equal(controller.badgeTargets[0].textContent, '');
+    assert.equal(controller.badgeTargets[0].hidden, true);
+    assert.equal(link.attributes['aria-label'], 'Notifications');
+});

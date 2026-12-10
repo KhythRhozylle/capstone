@@ -39,6 +39,40 @@ export default class extends Controller {
         this.timer = setInterval(() => this.updateNowLine(), 60000);
     }
 
+    /** An appointment changed somewhere: re-read this page's calendar data, keep the view. */
+    liveChange() {
+        clearTimeout(this.liveTimer);
+        this.liveTimer = setTimeout(() => this.reloadData(), 300);
+    }
+
+    async reloadData() {
+        this.liveRequest?.abort();
+        this.liveRequest = new AbortController();
+        try {
+            const response = await fetch(window.location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin', cache: 'no-store', signal: this.liveRequest.signal });
+            if (!response.ok || response.redirected) return;
+            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const fresh = page.querySelector('[data-controller~="appointment-calendar"]');
+            if (!fresh) return;
+            for (const name of ['events', 'unavailable', 'periods']) {
+                const attribute = `data-appointment-calendar-${name}-value`;
+                const value = fresh.getAttribute(attribute);
+                if (value !== null && value !== this.element.getAttribute(attribute)) this.element.setAttribute(attribute, value);
+            }
+        } catch {
+            // Offline or aborted: the next change or page load catches up.
+        }
+    }
+
+    // New data (live reload above): redraw with the current view kept.
+    eventsValueChanged() {
+        if (this.cursor) this.render();
+    }
+
+    unavailableValueChanged() {
+        if (this.cursor) this.render();
+    }
+
     initialDate() {
         const now = new Date();
         const start = this.weekStart(now);
@@ -50,6 +84,8 @@ export default class extends Controller {
 
     disconnect() {
         clearInterval(this.timer);
+        clearTimeout(this.liveTimer);
+        this.liveRequest?.abort();
         this.availabilityRequest?.abort();
     }
 

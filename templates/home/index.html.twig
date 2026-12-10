@@ -179,7 +179,7 @@
     {{ include('home/_student_services.html.twig', {services: student_services}, with_context: false) }}
 
     {# 6. Latest announcements #}
-    <section id="announcements" class="landing-section landing-announcements" aria-labelledby="announcements-heading">
+    <section id="announcements" class="landing-section landing-announcements" aria-labelledby="announcements-heading" data-controller="live-refresh" data-live-refresh-types-value='["announcement.changed"]'>
         <div class="landing-container">
             <div class="announce-heading" data-reveal>
                 <span class="announce-megaphone" aria-hidden="true">

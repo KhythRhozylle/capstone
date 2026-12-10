@@ -7,7 +7,8 @@
         'data-slot-picker-url-value': path('appointment_slots'),
         'data-slot-picker-unit-value': appointment.unit.id,
         'data-slot-picker-campus-value': appointment.campus.id,
-        'data-slot-picker-exclude-value': appointment.id
+        'data-slot-picker-exclude-value': appointment.id,
+        'data-action': 'realtime:appointment-changed@window->slot-picker#liveChange'
     }}) }}
         {{ form_row(form.scheduledAt) }}
         {{ form_row(form.note) }}

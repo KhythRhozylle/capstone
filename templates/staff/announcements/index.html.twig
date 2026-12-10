@@ -2,6 +2,7 @@
 {% set archived = archived|default(false) %}
 {% block title %}{{ archived ? 'Archived announcements' : 'Announcements' }}{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["announcement.changed"]'>
 <div class="page-header">
     <div class="announcement-heading">
         {% if archived %}
@@ -41,5 +42,6 @@
 {% else %}
     <section class="panel empty-state"><strong>{{ archived ? 'No archived announcements' : 'No announcements published' }}</strong>{% if is_granted('ANNOUNCEMENT_PUBLISH') %}<p>Publish an update to share it with the campus community.</p><a class="btn btn-outline" href="{{ path('staff_announcement_new') }}">Create announcement</a>{% else %}<p>Updates for your office and campus community will appear here.</p>{% endif %}</section>
 {% endfor %}
+</div>
 </div>
 {% endblock %}

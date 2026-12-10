@@ -2691,3 +2691,85 @@ body.profile-open { overflow: hidden; }
 .auth-note { margin: 0.2rem 0 1rem; font-size: 0.9rem; opacity: 0.85; }
 .password-change-form .form-help, .password-change-form .help-text { display: block; margin: 0.25rem 0 0.6rem; font-size: 0.78rem; opacity: 0.8; }
 .password-change-form ul { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; color: #ffb4ab; font-size: 0.82rem; }
+
+/* Live-updating page regions (live-refresh controller) must not change the layout. */
+.live-region { display: contents; }
+
+/* Documentation guide */
+.doc-guide { display: grid; gap: 1.25rem; max-width: 1100px; }
+.doc-guide > .page-header { margin-bottom: 0; }
+.doc-guide-hero-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 3.25rem; height: 3.25rem; border-radius: 16px; background: var(--gold); color: var(--navy); }
+.doc-guide-hero-icon svg { width: 1.6rem; height: 1.6rem; }
+.doc-guide-count { margin: 0; color: var(--muted); font-size: .9rem; font-weight: 600; }
+
+.doc-guide-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 2.4rem; height: 2.4rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--navy); cursor: pointer; text-decoration: none; transition: background .15s, color .15s, border-color .15s, transform .15s; }
+.doc-guide-icon svg { width: 1.15rem; height: 1.15rem; }
+.doc-guide-icon:hover { background: var(--cream-2); border-color: var(--navy); transform: translateY(-1px); }
+.doc-guide-icon:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.doc-guide-icon.is-primary { background: var(--navy); border-color: var(--navy); color: var(--cream); }
+.doc-guide-icon.is-primary:hover { background: var(--navy-deep); }
+.doc-guide-icon.is-danger { color: var(--danger); }
+.doc-guide-icon.is-danger:hover { background: #fde8e8; border-color: var(--danger); }
+.doc-guide-icon.is-large { width: 3rem; height: 3rem; }
+.doc-guide-icon.is-large svg { width: 1.4rem; height: 1.4rem; }
+.doc-guide-inline { display: inline-flex; margin: 0; }
+.doc-guide-actions { display: inline-flex; gap: .4rem; }
+
+.doc-guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+.doc-guide-card { display: flex; flex-direction: column; gap: .7rem; padding: 1.25rem; border: 1px solid var(--line); border-radius: 18px; background: var(--white); transition: box-shadow .2s, transform .2s; }
+.doc-guide-card:hover { box-shadow: 0 14px 34px rgba(31, 59, 87, .12); transform: translateY(-2px); }
+.doc-guide-card-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.doc-guide-card-icon { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 12px; background: var(--cream-2); color: var(--navy); }
+.doc-guide-card-icon svg { width: 1.3rem; height: 1.3rem; }
+.doc-guide-card h2 { margin: 0; font-size: 1.1rem; line-height: 1.35; }
+.doc-guide-card h2 a { color: var(--navy); text-decoration: none; }
+.doc-guide-card h2 a:hover { text-decoration: underline; }
+.doc-guide-excerpt { flex: 1; margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.65; overflow-wrap: anywhere; }
+.doc-guide-card-foot { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+
+.doc-guide-meta { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: 0; color: var(--muted); font-size: .84rem; }
+.doc-guide-meta > span { display: inline-flex; align-items: center; gap: .3rem; }
+.doc-guide-meta svg { width: .95rem; height: .95rem; }
+
+.doc-guide-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.doc-guide-article { padding: 1.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+.doc-guide-article > header { display: grid; gap: .55rem; margin-bottom: 1.3rem; padding-bottom: 1.1rem; border-bottom: 1px solid var(--line); }
+.doc-guide-article h1 { margin: 0; font-size: 1.6rem; color: var(--navy); }
+.doc-guide-sub { margin: 0; color: var(--muted); }
+.doc-guide-form { display: grid; gap: 1rem; }
+.doc-guide-form > div { display: grid; gap: 1.1rem; }
+.doc-guide-form > div > div { display: grid; gap: .4rem; }
+.doc-guide-form label { font-weight: 700; color: var(--navy); }
+.doc-guide-form input[type="text"], .doc-guide-form textarea { width: 100%; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--cream); color: var(--ink); font: inherit; line-height: 1.6; }
+.doc-guide-form input[type="text"]:focus, .doc-guide-form textarea:focus { outline: none; border-color: var(--navy); box-shadow: 0 0 0 3px rgba(252, 207, 43, .45); background: var(--white); }
+.doc-guide-form textarea { min-height: 16rem; resize: vertical; }
+.doc-guide-form .help-text, .doc-guide-form [id$="_help"] { color: var(--muted); font-size: .85rem; }
+.doc-guide-form-actions { display: flex; justify-content: flex-end; }
+
+.doc-guide-empty { display: grid; justify-items: center; gap: .5rem; padding: 3rem 1.5rem; border: 2px dashed var(--line); border-radius: var(--radius); text-align: center; }
+.doc-guide-empty h2 { margin: .4rem 0 0; }
+.doc-guide-empty p { margin: 0; color: var(--muted); }
+
+@media (max-width: 640px) {
+    .doc-guide-article { padding: 1.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .doc-guide-icon, .doc-guide-card { transition: none; }
+    .doc-guide-icon:hover, .doc-guide-card:hover { transform: none; }
+}
+.doc-guide-icon .doc-guide-copied { display: none; }
+.doc-guide-icon.is-copied { background: #e7f6ec; border-color: #1e7b3c; color: #1e7b3c; }
+.doc-guide-icon.is-copied > svg { display: none; }
+.doc-guide-icon.is-copied .doc-guide-copied { display: inline-flex; }
+.documentation-content a { color: var(--navy); font-weight: 600; text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.documentation-content a:hover { background: var(--cream-2); }
+/* The copy-link icon shows only while the guide is hovered (or focused); touch screens always show it. */
+@media (hover: hover) {
+    .doc-guide-copy { opacity: 0; visibility: hidden; transition: opacity .15s, visibility .15s, background .15s, color .15s, border-color .15s; }
+    .doc-guide-card:hover .doc-guide-copy,
+    .doc-guide-card:focus-within .doc-guide-copy,
+    .doc-guide:has(.doc-guide-article) .doc-guide-toolbar:hover .doc-guide-copy,
+    .doc-guide:has(.doc-guide-article:hover) .doc-guide-copy,
+    .doc-guide-copy:focus-visible,
+    .doc-guide-copy.is-copied { opacity: 1; visibility: visible; }
+}

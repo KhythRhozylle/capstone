@@ -22,7 +22,7 @@
             <input id="chat-account-search" type="search" name="q" value="{{ query }}" placeholder="Search accounts…" maxlength="120" autocomplete="off" data-chat-inbox-target="search" data-action="input->chat-inbox#search keydown.esc->chat-inbox#clear">
         </form>
         <p class="chat-search-status chat-sr-only" role="status" aria-live="polite" data-chat-inbox-target="status"></p>
-        <div class="chat-contacts" data-chat-inbox-target="results" aria-label="Accounts and conversations">{% include 'chat/_contacts.html.twig' %}</div>
+        <div class="chat-contacts" id="chat-contacts" data-chat-inbox-target="results" aria-label="Accounts and conversations" data-controller="live-refresh" data-live-refresh-types-value='["chat.message"]' data-action="live-refresh:updated->chat-inbox#contactsUpdated">{% include 'chat/_contacts.html.twig' %}</div>
     </aside>
     <section class="chat-thread-panel" aria-label="{{ recipient ? 'Conversation with ' ~ recipient.fullName : 'Conversation' }}">
         {% if recipient %}
@@ -38,7 +38,7 @@
             {% if product %}
                 <aside class="chat-product-context" aria-label="Product inquiry"><div><span class="chat-eyebrow">ENTERPRISE MARKETPLACE</span><a href="{{ path('marketplace_show', {id: product.id}) }}">{{ product.name }}</a><span>₱{{ product.price|number_format(2) }} · Discuss this listing with {{ recipient.fullName }}</span></div><a class="chat-product-clear" href="{{ path('vpsas_chat_thread', {id: recipient.id}) }}">General chat</a></aside>
             {% endif %}
-            <div class="office-chat-messages chat-messages" data-chat-inbox-target="messages" role="log" aria-label="Messages">
+            <div class="office-chat-messages chat-messages" id="chat-messages" data-chat-inbox-target="messages" role="log" aria-label="Messages" data-controller="live-refresh" data-live-refresh-types-value='["chat.message"]' data-live-refresh-delay-value="150" data-action="live-refresh:updated->chat-inbox#scrollToEnd">
                 {% if messages is empty %}<div class="chat-conversation-start">{% include 'chat/_avatar.html.twig' with {person: recipient} only %}<h3>{{ recipient.fullName ?: recipient.email }}</h3><p>Say hello to start your conversation.</p></div>{% endif %}
                 {% set previous_day = '' %}
                 {% set inquiry_products = [] %}

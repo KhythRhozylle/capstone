@@ -1,0 +1,4 @@
+<form class="doc-guide-inline" method="post" action="{{ path('documentation_delete', {id: guide.id}) }}" onsubmit="return confirm('Delete “{{ guide.title|e('js') }}”? Students will no longer see this guide.')">
+    <input type="hidden" name="_token" value="{{ csrf_token('delete_guide_' ~ guide.id) }}">
+    <button class="doc-guide-icon is-danger" type="submit" title="Delete guide">{{ include('partials/_icon.html.twig', {name: 'trash'}) }}<span class="visually-hidden">Delete guide</span></button>
+</form>

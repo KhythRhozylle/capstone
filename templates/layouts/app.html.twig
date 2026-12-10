@@ -6,7 +6,7 @@
 {% set workspace_label = workspace_label|default('Student affairs and services') %}
 {% set workspace_home = workspace_home|default('app_home') %}
 {% set initials = app.user ? (app.user.firstName|slice(0, 1) ~ app.user.lastName|slice(0, 1))|upper : 'SAS' %}
-<div class="app-shell" data-controller="app-shell notification-badge" data-notification-badge-url-value="{{ path('notifications_count') }}" data-action="resize@window->app-shell#hideNavLabel scroll@window->app-shell#onNavScroll keydown@window->app-shell#onKeydown turbo:before-cache@document->app-shell#beforeCache focus@window->notification-badge#refresh visibilitychange@document->notification-badge#refresh">
+<div class="app-shell" data-controller="app-shell notification-badge" data-notification-badge-url-value="{{ path('notifications_count') }}" data-action="resize@window->app-shell#hideNavLabel scroll@window->app-shell#onNavScroll keydown@window->app-shell#onKeydown turbo:before-cache@document->app-shell#beforeCache focus@window->notification-badge#refresh visibilitychange@document->notification-badge#refresh realtime:notification-changed@window->notification-badge#refreshNow">
     <a class="workspace-skip-link" href="#workspace-content">Skip to content</a>
     {% if sidebar is defined %}
         <aside class="sidebar" id="workspace-sidebar" aria-label="Workspace navigation" tabindex="-1" data-app-shell-target="sidebar" data-action="pointerover->app-shell#showNavLabel pointerout->app-shell#queueNavLabelHide focusin->app-shell#showNavLabel focusout->app-shell#queueNavLabelHide scroll->app-shell#onNavScroll click->app-shell#hideNavLabel">
@@ -44,14 +44,14 @@
             </div>
             <nav class="topnav" aria-label="Account and shortcuts">
                 {% if app.user %}
-                    <a class="topbar-icon notification-bell" href="{{ path(is_granted('ROLE_STUDENT') ? 'portal_notifications' : 'notifications_index') }}" data-notification-badge-target="link" aria-label="{{ notification_count > 0 ? 'Notifications, ' ~ notification_count ~ ' unread' : 'Notifications' }}" title="Notifications">{% include 'partials/_icon.html.twig' with {name: 'bell'} only %}{% include 'partials/_notification_count.html.twig' with {count: notification_count} only %}</a>
+                    <a class="topbar-icon notification-bell" href="{{ path(is_granted('ROLE_STUDENT') ? 'portal_notifications' : 'notifications_index') }}" data-notification-badge-target="link" data-action="notification-badge#seen" aria-label="{{ notification_count > 0 ? 'Notifications, ' ~ notification_count ~ ' unread' : 'Notifications' }}" title="Notifications">{% include 'partials/_icon.html.twig' with {name: 'bell'} only %}{% include 'partials/_notification_count.html.twig' with {count: notification_count} only %}</a>
                 {% endif %}
                 {% if app.user and is_granted('ROLE_STAFF') and not is_granted('ROLE_STUDENT') %}
                     <a class="topbar-icon" href="{{ path('staff_appointment_calendar') }}" aria-label="Appointment calendar" title="Appointment calendar">{% include 'partials/_icon.html.twig' with {name: 'calendar'} only %}</a>
                 {% endif %}
                 {% if app.user %}
                     {% set active_office_profile = office_profile(app.user) %}
-                    <a class="topbar-icon chat-link" href="{{ path('vpsas_chat') }}" aria-label="Chat" aria-describedby="chat-unread-status" title="{{ chat_count > 0 ? 'Chat, ' ~ chat_count ~ ' unread ' ~ (chat_count == 1 ? 'message' : 'messages') : 'Chat' }}" data-controller="chat-badge" data-chat-badge-url-value="{{ path('chat_count') }}" data-chat-badge-target="link" data-action="focus@window->chat-badge#refresh visibilitychange@document->chat-badge#refresh">{% include 'partials/_icon.html.twig' with {name: 'chat'} only %}{% include 'partials/_chat_count.html.twig' with {count: chat_count} only %}</a>
+                    <a class="topbar-icon chat-link" href="{{ path('vpsas_chat') }}" aria-label="Chat" aria-describedby="chat-unread-status" title="{{ chat_count > 0 ? 'Chat, ' ~ chat_count ~ ' unread ' ~ (chat_count == 1 ? 'message' : 'messages') : 'Chat' }}" data-controller="chat-badge" data-chat-badge-url-value="{{ path('chat_count') }}" data-chat-badge-target="link" data-action="focus@window->chat-badge#refresh visibilitychange@document->chat-badge#refresh realtime:chat-message@window->chat-badge#refreshNow">{% include 'partials/_icon.html.twig' with {name: 'chat'} only %}{% include 'partials/_chat_count.html.twig' with {count: chat_count} only %}</a>
                     {% if active_office_profile %}
                         {% include 'partials/_office_profile_menu.html.twig' with {profile: active_office_profile} %}
                     {% else %}

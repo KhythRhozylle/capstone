@@ -1,6 +1,7 @@
 {% extends 'layouts/vpsas.html.twig' %}
 {% block title %}VPSAS dashboard{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed", "announcement.changed", "feedback.changed"]'>
 <div class="page-header"><div><h1>VPSAS executive dashboard</h1><p class="page-description">Consolidated Student Affairs &amp; Services activity across NORSU campuses.</p></div><a class="btn btn-outline btn-sm" href="{{ path('staff_dashboard') }}">Open staff workspace</a></div>
 {% set metrics = [
     {label: 'Students', value: stats.students, icon: 'profile', route: 'vpsas_students'},
@@ -43,4 +44,5 @@
         <p class="empty-state">No ratings yet. Students are asked to rate their appointment or document request once it is finished.</p>
     {% endif %}
 </section>
+</div>
 {% endblock %}

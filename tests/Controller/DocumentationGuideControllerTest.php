@@ -68,7 +68,7 @@ class DocumentationGuideControllerTest extends WebTestCase
         $other = $this->user($email === 'vpsas@norsu.edu.ph' ? 'secretary@norsu.edu.ph' : 'vpsas@norsu.edu.ph', $role === 'ROLE_VPSAS' ? 'ROLE_VPSAS_SECRETARIAT' : 'ROLE_VPSAS');
         $this->client->loginUser($other);
         $this->client->request('GET', '/documentation/'.$id.'/edit');
-        $this->client->submitForm('Save changes', ['documentation_guide[body]' => 'Updated instructions <script>alert(1)</script>']);
+        $this->client->submitForm('Save changes', ['documentation_guide[body]' => 'Updated instructions <script>alert(1)</script> Apply at https://forms.gle/abc123.']);
         self::assertResponseStatusCodeSame(303);
         $this->client->followRedirect();
         self::assertSelectorTextContains('.documentation-content', 'Updated instructions');
@@ -81,6 +81,8 @@ class DocumentationGuideControllerTest extends WebTestCase
         $this->client->request('GET', '/documentation/'.$id);
         self::assertResponseIsSuccessful();
         self::assertSelectorTextContains('.documentation-content', 'Updated instructions');
+        self::assertSelectorExists('.documentation-content a[href="https://forms.gle/abc123"][target="_blank"][rel~="noopener"]');
+        self::assertSelectorExists('button[data-controller="copy-link"][data-copy-link-url-value="https://forms.gle/abc123"] svg');
         self::assertSelectorNotExists('a[href$="/edit"]');
         self::assertSelectorNotExists('form[action$="/delete"]');
         $this->client->request('GET', '/documentation');
@@ -89,7 +91,18 @@ class DocumentationGuideControllerTest extends WebTestCase
         $this->client->loginUser($this->manager->find(User::class, $other->getId()));
         $this->client->request('POST', '/documentation/'.$id.'/delete', ['_token' => 'invalid']);
         self::assertResponseStatusCodeSame(403);
-        $this->client->request('GET', '/documentation/'.$id);
+        // Every action button is an icon with an accessible name, not a visible word.
+        $crawler = $this->client->request('GET', '/documentation');
+        foreach (['a[href="/documentation/new"]', 'a[href="/documentation/'.$id.'"].doc-guide-icon', 'a[href="/documentation/'.$id.'/edit"]', 'form[action="/documentation/'.$id.'/delete"] button'] as $selector) {
+            $button = $crawler->filter($selector);
+            self::assertCount(1, $button, $selector);
+            self::assertCount(1, $button->filter('svg'), $selector.' shows an icon');
+            $hidden = $button->filter('.visually-hidden')->text('');
+            self::assertNotSame('', $button->attr('aria-label') ?? $hidden, $selector.' has a screen-reader name');
+            self::assertSame('', trim(str_replace($hidden, '', $button->text(''))), $selector.' shows no visible word');
+        }
+        $crawler = $this->client->request('GET', '/documentation/'.$id);
+        self::assertCount(1, $crawler->filter('.doc-guide-toolbar a[href="/documentation"][aria-label="All guides"] svg'));
         $this->client->submitForm('Delete guide');
         self::assertResponseStatusCodeSame(303);
         self::assertNull($this->manager->find(DocumentationGuide::class, $id));
@@ -99,6 +112,10 @@ class DocumentationGuideControllerTest extends WebTestCase
     {
         yield 'Cesar' => ['vpsas@norsu.edu.ph', 'ROLE_VPSAS'];
         yield 'Dianne' => ['secretary@norsu.edu.ph', 'ROLE_VPSAS_SECRETARIAT'];
+        yield 'SAS personnel' => ['staff@example.test', 'ROLE_STAFF'];
+        yield 'guidance personnel' => ['guidance@example.test', 'ROLE_GUIDANCE'];
+        yield 'SAS director' => ['director@example.test', 'ROLE_DIRECTOR'];
+        yield 'SAS unit head' => ['unithead@example.test', 'ROLE_UNIT_HEAD'];
     }
 
     #[DataProvider('nonEditors')]
@@ -113,6 +130,9 @@ class DocumentationGuideControllerTest extends WebTestCase
         $this->client->loginUser($this->user($email, $role));
         $this->client->request('GET', '/documentation');
         self::assertResponseStatusCodeSame($canRead ? 200 : 403);
+        if ($canRead) {
+            self::assertSelectorNotExists('[data-controller="copy-link"]', 'A guide without a link shows no copy-link icon.');
+        }
         foreach ([['GET', '/new'], ['POST', '/new'], ['GET', '/'.$id.'/edit'], ['POST', '/'.$id.'/edit'], ['POST', '/'.$id.'/delete']] as [$method, $path]) {
             $this->client->request($method, '/documentation'.$path);
             self::assertResponseStatusCodeSame(403);
@@ -123,7 +143,7 @@ class DocumentationGuideControllerTest extends WebTestCase
     public static function nonEditors(): iterable
     {
         yield 'student' => ['student@example.test', 'ROLE_STUDENT', true];
-        yield 'staff' => ['staff@example.test', 'ROLE_STAFF', true];
+        yield 'employee of another office' => ['employee@example.test', 'ROLE_EMPLOYEE', true];
         yield 'another executive' => ['executive@example.test', 'ROLE_VPSAS', true];
         yield 'another secretary' => ['secretary@example.test', 'ROLE_VPSAS_SECRETARIAT', true];
     }

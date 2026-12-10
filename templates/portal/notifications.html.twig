@@ -1,7 +1,7 @@
 {% extends is_granted('ROLE_STUDENT') ? 'layouts/portal.html.twig' : (is_granted('ROLE_VPSAS') ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig') %}
 {% block title %}Notifications{% endblock %}
 {% block content %}
-<section class="notification-inbox" aria-labelledby="notification-heading">
+<section class="notification-inbox" id="notification-inbox" aria-labelledby="notification-heading" data-controller="live-refresh" data-live-refresh-types-value='["notification.changed"]'>
     <header class="notification-inbox-header">
         <h1 id="notification-heading">Notifications {% if notification_count > 0 %}<span class="notification-total" aria-label="{{ notification_count }} unread">{{ notification_count }}</span>{% endif %}</h1>
         {% if notifications|length %}<form method="post" action="{{ path('notifications_clear_all') }}"><input type="hidden" name="_token" value="{{ csrf_token('notifications-clear-all') }}"><button class="notification-text-button" type="submit">Clear All</button></form>{% endif %}

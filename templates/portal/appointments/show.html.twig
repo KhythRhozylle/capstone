@@ -2,6 +2,7 @@
 {% import 'macros.html.twig' as ui %}
 {% block title %}Appointment {{ appointment.referenceCode }}{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed", "feedback.changed"]'>
 <div class="page-header"><div><h1>{{ appointment.referenceCode }}</h1><p class="page-description">Your appointment details and latest updates.</p></div><a class="btn btn-outline" href="{{ path('portal_appointments') }}">Back to appointments</a></div>
 <div class="content-grid">
 <section class="panel">
@@ -30,5 +31,6 @@
 {% if rescheduleForm %}{{ include('partials/_reschedule_panel.html.twig', {form: rescheduleForm, appointment: appointment, intro: 'Pick another open slot. Staff will confirm the new time.'}) }}{% endif %}
 {% set feedback = feedback_panel(appointment) %}{% if feedback %}{{ include('feedback/_panel.html.twig', feedback) }}{% endif %}
 <section class="panel"><div class="panel-header"><div><p class="panel-kicker">Activity</p><h2 class="panel-title">Tracking history</h2></div></div>{{ ui.history_list(history) }}</section>
+</div>
 </div>
 {% endblock %}

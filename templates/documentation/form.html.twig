@@ -1,6 +1,24 @@
 {% extends is_granted('ROLE_VPSAS') ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig' %}
-{% block title %}{{ guide.id ? 'Edit guide' : 'Create guide' }}{% endblock %}
+{% set heading = guide.id ? 'Edit guide' : 'Create guide' %}
+{% set submit_label = guide.id ? 'Save changes' : 'Publish guide' %}
+{% block title %}{{ heading }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ guide.id ? 'Edit guide' : 'Create guide' }}</h1><p class="page-description">Publish instructions students can view in their documentation guide.</p></div><a class="btn btn-outline" href="{{ path('documentation_index') }}">All guides</a></div>
-<section class="panel">{{ form_start(form) }}{{ form_widget(form) }}<button class="btn" type="submit">{{ guide.id ? 'Save changes' : 'Publish guide' }}</button>{{ form_end(form) }}</section>
+<div class="doc-guide">
+    <div class="doc-guide-toolbar">
+        <a class="doc-guide-icon" href="{{ guide.id ? path('documentation_show', {id: guide.id}) : path('documentation_index') }}" aria-label="{{ guide.id ? 'Back to guide' : 'All guides' }}" title="{{ guide.id ? 'Back to guide' : 'All guides' }}">{{ include('partials/_icon.html.twig', {name: 'back'}) }}</a>
+    </div>
+    <section class="doc-guide-article">
+        <header>
+            <span class="doc-guide-card-icon">{{ include('partials/_icon.html.twig', {name: guide.id ? 'edit' : 'plus'}) }}</span>
+            <h1>{{ heading }}</h1>
+            <p class="doc-guide-sub">Publish instructions students can view in their documentation guide.</p>
+        </header>
+        {{ form_start(form, {attr: {class: 'doc-guide-form'}}) }}
+            {{ form_widget(form) }}
+            <div class="doc-guide-form-actions">
+                <button class="doc-guide-icon is-primary is-large" type="submit" title="{{ submit_label }}">{{ include('partials/_icon.html.twig', {name: 'check'}) }}<span class="visually-hidden">{{ submit_label }}</span></button>
+            </div>
+        {{ form_end(form) }}
+    </section>
+</div>
 {% endblock %}

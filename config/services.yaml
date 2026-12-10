@@ -33,3 +33,15 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+        # Tests record what would be published instead of talking to a real hub.
+        App\Tests\Support\RecordingHub:
+            public: true
+        App\Realtime\RealtimeEvents:
+            arguments:
+                $hub: '@App\Tests\Support\RecordingHub'

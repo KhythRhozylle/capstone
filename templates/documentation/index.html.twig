@@ -1,9 +1,51 @@
 {% extends is_granted('ROLE_STUDENT') ? 'layouts/portal.html.twig' : (is_granted('ROLE_VPSAS') ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig') %}
 {% block title %}Documentation guide{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>Documentation guide</h1><p class="page-description">Instructions and student service guides from the Office of the VPSAS.</p></div>
-{% if is_granted('DOCUMENTATION_MANAGE') %}<a class="btn" href="{{ path('documentation_new') }}">Create guide</a>{% endif %}</div>
-{% for guide in guides %}
-<article class="panel"><h2><a href="{{ path('documentation_show', {id: guide.id}) }}">{{ guide.title }}</a></h2><p class="muted">Updated {{ guide.updatedAt|date('M j, Y g:i A', 'Asia/Manila') }} by {{ guide.updatedBy.fullName }}</p><p>{{ guide.body|slice(0, 220) }}{% if guide.body|length > 220 %}…{% endif %}</p><a class="btn btn-outline" href="{{ path('documentation_show', {id: guide.id}) }}">Read guide</a></article>
-{% else %}<section class="panel empty-state"><h2>No guides published yet</h2><p>Guides will appear here when the Office of the VPSAS publishes them.</p></section>{% endfor %}
+{% set can_manage = is_granted('DOCUMENTATION_MANAGE') %}
+<div class="doc-guide">
+    <div class="page-header">
+        <div>
+            <h1>Documentation guide</h1>
+            <p class="page-description">Instructions and student service guides from the Office of the VPSAS.</p>
+        </div>
+        {% if can_manage %}
+            <a class="doc-guide-icon is-primary is-large" href="{{ path('documentation_new') }}" aria-label="Create guide" title="Create guide">{{ include('partials/_icon.html.twig', {name: 'plus'}) }}</a>
+        {% endif %}
+    </div>
+
+    {% if guides %}
+        <p class="doc-guide-count">{{ guides|length }} {{ guides|length == 1 ? 'guide' : 'guides' }}</p>
+        <div class="doc-guide-grid">
+            {% for guide in guides %}
+                <article class="doc-guide-card">
+                    <div class="doc-guide-card-top">
+                        <span class="doc-guide-card-icon">{{ include('partials/_icon.html.twig', {name: 'document'}) }}</span>
+                        <div class="doc-guide-actions">
+                            {{ include('documentation/_copy_link.html.twig', {guide: guide}) }}
+                            {% if can_manage %}
+                                <a class="doc-guide-icon" href="{{ path('documentation_edit', {id: guide.id}) }}" aria-label="Edit {{ guide.title }}" title="Edit guide">{{ include('partials/_icon.html.twig', {name: 'edit'}) }}</a>
+                                {{ include('documentation/_delete.html.twig', {guide: guide}) }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    <h2><a href="{{ path('documentation_show', {id: guide.id}) }}">{{ guide.title }}</a></h2>
+                    <p class="doc-guide-excerpt">{{ guide.body|slice(0, 180) }}{% if guide.body|length > 180 %}…{% endif %}</p>
+                    <footer class="doc-guide-card-foot">
+                        <span class="doc-guide-meta">
+                            <span title="Last updated">{{ include('partials/_icon.html.twig', {name: 'clock'}) }}<time datetime="{{ guide.updatedAt|date('c') }}">{{ guide.updatedAt|date('M j, Y', 'Asia/Manila') }}</time></span>
+                            <span title="Updated by">{{ include('partials/_icon.html.twig', {name: 'profile'}) }}{{ guide.updatedBy.fullName }}</span>
+                        </span>
+                        <a class="doc-guide-icon is-primary" href="{{ path('documentation_show', {id: guide.id}) }}" aria-label="Read {{ guide.title }}" title="Read guide">{{ include('partials/_icon.html.twig', {name: 'arrow'}) }}</a>
+                    </footer>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <section class="doc-guide-empty">
+            <span class="doc-guide-hero-icon">{{ include('partials/_icon.html.twig', {name: 'document'}) }}</span>
+            <h2>No guides published yet</h2>
+            <p>Guides will appear here when the Office of the VPSAS publishes them.</p>
+        </section>
+    {% endif %}
+</div>
 {% endblock %}

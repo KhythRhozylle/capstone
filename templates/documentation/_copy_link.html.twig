@@ -1,0 +1,4 @@
+{% set pasted_link = guide.body|first_link %}
+{% if pasted_link %}
+<button class="doc-guide-icon doc-guide-copy" type="button" data-controller="copy-link" data-copy-link-url-value="{{ pasted_link }}" data-action="copy-link#copy" title="Copy link: {{ pasted_link }}" aria-label="Copy link {{ pasted_link }}">{{ include('partials/_icon.html.twig', {name: 'link'}) }}<span class="doc-guide-copied" aria-hidden="true">{{ include('partials/_icon.html.twig', {name: 'check'}) }}</span></button>
+{% endif %}

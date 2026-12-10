@@ -19,7 +19,7 @@ class DocumentationGuideType extends AbstractType
                 'label' => 'Guide content',
                 'empty_data' => '',
                 'attr' => ['rows' => 16],
-                'help' => 'Write the instructions students should follow. Saving publishes this content to all students.',
+                'help' => 'Write the instructions students should follow. To add a link, paste its address (for example https://forms.gle/…); readers can click it to open the page. Saving publishes this content to all students.',
             ]);
     }
 

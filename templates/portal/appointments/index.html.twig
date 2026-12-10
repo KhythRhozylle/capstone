@@ -2,6 +2,7 @@
 {% import 'macros.html.twig' as ui %}
 {% block title %}Appointments{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed"]'>
 <div class="people-header">
     <div><h1>Appointments</h1><p class="people-sub">Book a student services visit and track your upcoming appointments.</p></div>
     <a class="people-add" href="{{ path('portal_appointment_officials') }}">{{ include('partials/_icon.html.twig', {name: 'calendar'}) }}Book appointment</a>
@@ -26,4 +27,5 @@
     {% endif %}
     <nav class="people-pages" aria-label="Appointment pages" data-paged-table-target="nav"></nav>
 </section>
+</div>
 {% endblock %}

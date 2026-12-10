@@ -94,6 +94,11 @@ export default class extends Controller {
         this.daysTarget.replaceChildren(...cells);
     }
 
+    /** Someone booked, moved or cancelled at this office: show the day's slots as they are now. */
+    liveChange({ detail }) {
+        if (Number(detail?.unit) === this.unitValue && this.selectedDay) this.loadSlots(this.selectedDay);
+    }
+
     chooseDay(iso) {
         this.selectedDay = iso;
         this.selectedTime = null;

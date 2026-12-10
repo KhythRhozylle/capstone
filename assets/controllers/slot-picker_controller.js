@@ -35,6 +35,11 @@ export default class extends Controller {
         this.grid?.remove();
     }
 
+    /** Someone booked, moved or cancelled at this office: refresh the free times. */
+    liveChange({ detail }) {
+        if (Number(detail?.unit) === this.unitId) this.load();
+    }
+
     get unitId() {
         return this.hasUnitTarget ? Number(this.unitTarget.value) : this.unitValue;
     }

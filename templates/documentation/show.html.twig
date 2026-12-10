@@ -1,10 +1,28 @@
 {% extends is_granted('ROLE_STUDENT') ? 'layouts/portal.html.twig' : (is_granted('ROLE_VPSAS') ? 'layouts/vpsas.html.twig' : 'layouts/staff.html.twig') %}
 {% block title %}{{ guide.title }}{% endblock %}
 {% block content %}
-<div class="page-header"><div><h1>{{ guide.title }}</h1><p class="page-description">Updated {{ guide.updatedAt|date('M j, Y g:i A', 'Asia/Manila') }} by {{ guide.updatedBy.fullName }}</p></div><a class="btn btn-outline" href="{{ path('documentation_index') }}">All guides</a></div>
-<article class="panel documentation-content">{{ guide.body|nl2br }}</article>
-{% if is_granted('DOCUMENTATION_MANAGE') %}
-<div class="page-header"><a class="btn" href="{{ path('documentation_edit', {id: guide.id}) }}">Edit guide</a>
-<form method="post" action="{{ path('documentation_delete', {id: guide.id}) }}"><input type="hidden" name="_token" value="{{ csrf_token('delete_guide_' ~ guide.id) }}"><button class="btn btn-outline" type="submit">Delete guide</button></form></div>
-{% endif %}
+<div class="doc-guide">
+    <div class="doc-guide-toolbar">
+        <a class="doc-guide-icon" href="{{ path('documentation_index') }}" aria-label="All guides" title="All guides">{{ include('partials/_icon.html.twig', {name: 'back'}) }}</a>
+        <div class="doc-guide-actions">
+            {{ include('documentation/_copy_link.html.twig', {guide: guide}) }}
+            {% if is_granted('DOCUMENTATION_MANAGE') %}
+                <a class="doc-guide-icon" href="{{ path('documentation_edit', {id: guide.id}) }}" aria-label="Edit guide" title="Edit guide">{{ include('partials/_icon.html.twig', {name: 'edit'}) }}</a>
+                {{ include('documentation/_delete.html.twig', {guide: guide}) }}
+            {% endif %}
+        </div>
+    </div>
+
+    <article class="doc-guide-article">
+        <header>
+            <span class="doc-guide-card-icon">{{ include('partials/_icon.html.twig', {name: 'document'}) }}</span>
+            <h1>{{ guide.title }}</h1>
+            <p class="doc-guide-meta">
+                <span title="Last updated">{{ include('partials/_icon.html.twig', {name: 'clock'}) }}<time datetime="{{ guide.updatedAt|date('c') }}">{{ guide.updatedAt|date('M j, Y g:i A', 'Asia/Manila') }}</time></span>
+                <span title="Updated by">{{ include('partials/_icon.html.twig', {name: 'profile'}) }}{{ guide.updatedBy.fullName }}</span>
+            </p>
+        </header>
+        <div class="documentation-content">{{ guide.body|linkify|nl2br }}</div>
+    </article>
+</div>
 {% endblock %}

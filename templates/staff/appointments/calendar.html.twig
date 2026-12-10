@@ -32,6 +32,7 @@
 </div>
 
 <div class="appt" data-controller="appointment-calendar"
+     data-action="realtime:appointment-changed@window->appointment-calendar#liveChange"
      data-appointment-calendar-availability-url-value="{{ path('staff_calendar_slot_availability') }}"
      data-appointment-calendar-csrf-value="{{ csrf_token('calendar-slot-availability') }}"
      data-appointment-calendar-editable-value="{{ canEditAvailability ? 'true' : 'false' }}"

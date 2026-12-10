@@ -2,6 +2,7 @@
 {% import 'macros.html.twig' as ui %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
+<div class="live-region" id="live-page" data-controller="live-refresh" data-live-refresh-mode-value="replace" data-live-refresh-types-value='["appointment.changed", "announcement.changed", "feedback.changed"]'>
 <div class="page-header">
     <div><h1>Welcome back, {{ greeting_name(app.user) }}! <span class="wave" aria-hidden="true">&#128075;</span></h1><p class="page-description"> {% if scope.unrestricted %}Your university-wide SAS overview.{% else %}{{ scope.unit ? scope.unit.name : 'All units' }} &middot; {{ scope.campus ? scope.campus.name : 'All campuses' }}{% endif %}</p></div>
     {# VPSAS reaches this workspace from the executive dashboard, so offer the way back instead of the calendar. #}
@@ -48,5 +49,6 @@
 <aside class="dash-aside" aria-label="Schedule and shortcuts">
     {{ include('partials/_calendar_widget.html.twig', {events: events, calendar_route: 'staff_appointment_calendar'}) }}
 </aside>
+</div>
 </div>
 {% endblock %}

@@ -17,6 +17,7 @@
     'data-booking-calendar-url-value': slotsUrl,
     'data-booking-calendar-unit-value': unit.id,
     'data-booking-calendar-submitted-value': form.vars.submitted ? 'true' : 'false',
+    'data-action': 'realtime:appointment-changed@window->booking-calendar#liveChange',
 }}) }}
     {{ form_errors(form) }}
     <div class="booking-hidden" hidden>{{ form_widget(form.unit) }}</div>
